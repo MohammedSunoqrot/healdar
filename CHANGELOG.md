@@ -1,5 +1,23 @@
 # Changelog
 
+## 2.3.0 — 2026-12-09
+
+- **A chat interface.** Your message sits on the right and the answer below it as plain
+  text, not a bordered card. The message box is pinned to the bottom, and the first screen
+  is a greeting with the box in the middle and four suggestions.
+- **Jurisdiction picker in the message box.** One jurisdiction, or "Compare two",
+  replacing the sidebar dropdowns and the compare toggle.
+- **Tidier answers.** Copy, PDF and Word are small icons under the answer; sources sit
+  behind a "6 sources" chip; warnings are one quiet line; the disclaimer appears once,
+  under the message box; follow-up suggestions are chips.
+- **Progress steps** instead of one spinner: translating, searching, reading the
+  passages, writing.
+- **👍/👎 on every answer**, saved with the usage records; the stats page shows the share
+  rated helpful.
+- **Sidebar like a chat app:** New chat at the top, past chats under Today and Earlier,
+  language and About in a Settings menu at the bottom. "Your session" is removed.
+- **New colours:** charcoal, green-slate, sage, ochre and rust, in both light and dark.
+
 ## 2.2.0 — 2026-12-09
 
 - **Healdar is at healdar.sunoqrot.com.** A Cloudflare Worker serves the HuggingFace

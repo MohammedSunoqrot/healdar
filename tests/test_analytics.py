@@ -43,6 +43,26 @@ def test_question_text_is_not_stored_by_default(remote, monkeypatch):
     monkeypatch.setattr(config, "ANALYTICS_STORE_QUESTIONS", False)
     monkeypatch.setattr(analytics.threading, "Thread",
                         lambda target, args, daemon: saved.append(args[0]) or MagicMock())
-    analytics.log_query("private question", "en", "single", jurisdiction="all")
+    qid = analytics.log_query("private question", "en", "single", jurisdiction="all")
     assert saved[0]["question"] is None
+    assert saved[0]["id"] == qid
     assert analytics.get_summary()["total"] == 1
+
+
+def test_feedback_is_one_file_per_question(remote):
+    analytics._upload({"query_id": "abc", "timestamp": "2026-12-09T10:00:00+00:00",
+                       "score": 1}, folder="feedback", name="abc")
+    assert remote.upload_file.call_args.kwargs["path_in_repo"] == "feedback/2026-12-09/abc.json"
+
+
+def test_ratings_are_joined_to_their_questions(remote, monkeypatch, tmp_path):
+    import json
+    (tmp_path / "queries" / "d").mkdir(parents=True)
+    (tmp_path / "feedback" / "d").mkdir(parents=True)
+    for qid, t in (("a", "2026-12-09T01"), ("b", "2026-12-09T02")):
+        (tmp_path / "queries" / "d" / f"{qid}.json").write_text(
+            json.dumps({"id": qid, "timestamp": t}))
+    (tmp_path / "feedback" / "d" / "a.json").write_text(json.dumps({"query_id": "a", "score": 0}))
+    monkeypatch.setattr(huggingface_hub, "snapshot_download", lambda *a, **k: str(tmp_path))
+    rows = analytics.load_remote_rows()
+    assert [(r["id"], r["feedback"]) for r in rows] == [("a", 0), ("b", None)]

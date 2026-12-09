@@ -24,6 +24,7 @@ from __future__ import annotations
 import logging
 import os
 import re
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 
@@ -359,6 +360,7 @@ class HealdarRAG:
         question: str,
         jurisdiction: str = "all",
         history: list[dict] | None = None,
+        progress: Callable[[str, dict], None] | None = None,
     ) -> RAGAnswer:
         """
         Run one full RAG query.
@@ -370,7 +372,17 @@ class HealdarRAG:
                           [{"question_en", "answer_en", "sources"}], used to
                           understand follow-ups and to build on the pages the
                           previous answer cited.
+            progress:     optional callback, called as progress(step, info) at
+                          each stage: "translate", "plan", "search",
+                          "read" (info["passages"]), "write", "arabic".
         """
+        def step(name: str, **info) -> None:
+            if progress is not None:
+                try:
+                    progress(name, info)
+                except Exception:   # a display problem must not fail the query
+                    logger.debug("progress callback failed", exc_info=True)
+
         jurisdiction = (jurisdiction or "all").lower().strip()
         if jurisdiction not in JURISDICTION_MAP:
             valid = ", ".join(sorted(JURISDICTION_MAP))
@@ -379,6 +391,8 @@ class HealdarRAG:
             )
 
         in_arabic = self._is_arabic(question)
+        if in_arabic:
+            step("translate")
         question_en = self._translate_to_english(question) if in_arabic else question
 
         history = [
@@ -391,6 +405,8 @@ class HealdarRAG:
         # first because it is what the relevance gate must judge: "why IIb?"
         # on its own matches nothing.
         planned: list[str] | None = None
+        if history:
+            step("plan")
         if history and config.QUERY_PLANNING:
             search_query, planned = self._plan_followup(question_en, history, jurisdiction)
         elif history:
@@ -406,6 +422,7 @@ class HealdarRAG:
                 jx_tags = [tag for key in named for tag in JURISDICTION_MAP[key]]
                 plan_jx = named[0] if len(named) == 1 else "all"
                 logger.info("Question names %s: searching those jurisdictions", named)
+        step("search")
         try:
             found = self._retriever.search(search_query, jx_tags)
             # Only a question that passes the relevance gate on its own is
@@ -445,15 +462,18 @@ class HealdarRAG:
         # single numbering scheme.
         carried = self._carried_passages(history, jx_tags)
         passages = self._merge_by_page([*carried, *found.passages])
+        step("read", passages=len(passages))
 
         prompt = self._build_prompt(
             question_en, passages, history=history, search_question=search_query
         )
+        step("write")
         raw_answer, used_model = self._generate(prompt)
         english_answer, coverage = self._extract_coverage(canonical_citations(raw_answer))
         english_answer, followups_en = self._extract_followups(english_answer)
 
         if in_arabic:
+            step("arabic")
             answer_text, followups = self._to_arabic(english_answer, followups_en)
         else:
             answer_text, followups = english_answer, followups_en

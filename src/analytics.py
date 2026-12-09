@@ -101,24 +101,33 @@ def _private_api():
     return api
 
 
-def _upload(row: dict) -> None:
+def _upload(row: dict, folder: str = "queries", name: str | None = None) -> None:
     """Store one row as its own file, so concurrent writes never collide."""
     try:
         stamp = row["timestamp"]
-        name = stamp[11:19].replace(":", "") + "-" + uuid.uuid4().hex[:8]
+        name = name or stamp[11:19].replace(":", "") + "-" + uuid.uuid4().hex[:8]
         _private_api().upload_file(
             path_or_fileobj=json.dumps(row, ensure_ascii=False).encode("utf-8"),
-            path_in_repo=f"queries/{stamp[:10]}/{name}.json",
+            path_in_repo=f"{folder}/{stamp[:10]}/{name}.json",
             repo_id=config.ANALYTICS_DATASET,
             repo_type="dataset",
-            commit_message="log query",
+            commit_message=f"log {folder}",
         )
     except Exception as exc:
         log.warning("Could not save usage record: %s", exc)
 
 
+def _in_background(row: dict, folder: str = "queries", name: str | None = None) -> None:
+    # The visitor's page must not wait for an upload.
+    threading.Thread(target=_upload, args=(row, folder, name), daemon=True).start()
+
+
 def load_remote_rows() -> list[dict]:
-    """Every stored row, oldest first. Raises if the dataset cannot be read."""
+    """
+    Every stored question, oldest first, each with its visitor rating under
+    "feedback": 1 helpful, 0 not helpful, None unrated. Raises if the dataset
+    cannot be read.
+    """
     from huggingface_hub import snapshot_download
 
     _private_api()
@@ -126,12 +135,16 @@ def load_remote_rows() -> list[dict]:
         config.ANALYTICS_DATASET,
         repo_type="dataset",
         token=config.ANALYTICS_HF_TOKEN,
-        allow_patterns="queries/*",
+        allow_patterns=["queries/*", "feedback/*"],
     )
-    rows = [
-        json.loads(f.read_text(encoding="utf-8"))
-        for f in Path(folder).glob("queries/*/*.json")
-    ]
+
+    def read(pattern: str) -> list[dict]:
+        return [json.loads(f.read_text(encoding="utf-8")) for f in Path(folder).glob(pattern)]
+
+    ratings = {f["query_id"]: f["score"] for f in read("feedback/*/*.json")}
+    rows = read("queries/*/*.json")
+    for row in rows:
+        row["feedback"] = ratings.get(row.get("id"))
     return sorted(rows, key=lambda r: r["timestamp"])
 
 
@@ -148,9 +161,13 @@ def log_query(
     jx_right:     str | None = None,
     response_ms:  int | None = None,
     no_context:   bool = False,
-) -> None:
-    """Record one query. Never raises — analytics must not break the app."""
+) -> str:
+    """
+    Record one query and return its id, for attaching a rating later.
+    Never raises — analytics must not break the app.
+    """
     row = {
+        "id":           uuid.uuid4().hex,
         "timestamp":    _utc_now(),
         "question":     question if config.ANALYTICS_STORE_QUESTIONS else None,
         "language":     language,
@@ -174,8 +191,19 @@ def log_query(
     except Exception:
         pass
     if remote_enabled():
-        # In the background: the visitor's answer must not wait for an upload.
-        threading.Thread(target=_upload, args=(row,), daemon=True).start()
+        _in_background(row)
+    return row["id"]
+
+
+def log_feedback(query_id: str, score: int | None) -> None:
+    """
+    A visitor's rating of one answer: 1 helpful, 0 not helpful, None withdrawn.
+    One file per question, so changing the vote replaces it.
+    """
+    if not (remote_enabled() and query_id):
+        return
+    _in_background({"query_id": query_id, "timestamp": _utc_now(), "score": score},
+                   folder="feedback", name=query_id)
 
 
 # ---------------------------------------------------------------------------

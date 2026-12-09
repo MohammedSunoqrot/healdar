@@ -55,12 +55,15 @@ def render() -> None:
     df = pd.DataFrame(rows)
     day = df["timestamp"].str[:10]
 
-    total, arabic, empty, speed = st.columns(4)
+    total, arabic, empty, speed, helpful = st.columns(5)
     total.metric("Questions", len(df))
     arabic.metric("In Arabic", f"{(df['language'] == 'ar').mean():.0%}")
     empty.metric("Nothing found", f"{df['no_context'].mean():.0%}")
     seconds = df["response_ms"].mean() / 1000
     speed.metric("Average answer time", "–" if pd.isna(seconds) else f"{seconds:.1f} s")
+    rated = df["feedback"].dropna() if "feedback" in df else pd.Series(dtype=float)
+    helpful.metric("Rated helpful", f"{rated.mean():.0%}" if len(rated) else "–",
+                   help=f"{len(rated)} rated answer(s); 👍 counts as helpful")
 
     st.subheader("Questions per day (UTC)")
     st.bar_chart(day.value_counts().sort_index())

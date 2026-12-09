@@ -13,20 +13,17 @@ got those colours, which is why light mode had black buttons and header.)
 """
 
 import base64
-import csv
 import dataclasses
 import html as _html
 import importlib
-import io
 import json
 import logging
 import sys
 import time as _time
-from datetime import date, datetime
+from datetime import date
 from pathlib import Path
 
 import streamlit as st
-import streamlit.components.v1 as _components
 
 SCRIPT_DIR   = Path(__file__).resolve().parent   # src/
 PROJECT_ROOT = SCRIPT_DIR.parent                  # Healdar/
@@ -41,9 +38,9 @@ if config.DEV_MODE and "rag_pipeline" in sys.modules:
     importlib.reload(sys.modules["rag_pipeline"])
 
 import analytics as _analytics
-import stats_page
 import export as _export
 import formatting
+import stats_page
 from rag_pipeline import (
     HealdarError,
     HealdarRAG,
@@ -108,11 +105,6 @@ JX_COLOR_MAP: dict[str, str] = {
 # ---------------------------------------------------------------------------
 T = {
     "en": {
-        "tagline":        "Health AI Regulatory Intelligence",
-        "q_placeholder":  "Ask about health-AI regulation, e.g. post-market surveillance for AI medical devices",
-        "ask":            "Ask",
-        "disclaimer":     "For informational purposes only — not legal or regulatory advice. Always verify against the official documents.",
-        "compare_toggle": "⚖️ Compare two jurisdictions",
         "jx_label":       "Jurisdiction",
         "compare_left":   "First jurisdiction",
         "compare_right":  "Second jurisdiction",
@@ -124,33 +116,20 @@ T = {
             "Healdar says so instead of guessing."
         ),
         "theme_hint":     "Light or dark mode follows your system. Switch any time from the ⋮ menu at the top right (System, Light or Dark).",
-        "loading":        "Searching the regulatory documents…",
         "loading_index":  "Loading the regulatory index…",
         "lang_label":     "Language",
         "no_context":     "No relevant material was found in the selected documents for this question. Try another jurisdiction or rephrase.",
-        "copy":           "📋 Copy",
-        "copied":         "✓ Copied",
+        "copy":           "Copy",
+        "copied":         "Copied",
         "page":           "p.",
-        "clear_history":  "🗑 Clear history",
-        "history_label":  "Your conversations",
-        "export_pdf":     "📄 PDF",
-        "export_word":    "📝 Word",
-        "session_title":  "📊 Your session",
-        "session_empty":  "A summary of your questions in this session will appear here.",
-        "session_note":   "Only your own questions in this browser tab. Nothing here is shared with other visitors, and it resets when you close the tab.",
-        "stat_questions": "Questions",
-        "stat_avg":       "Avg. time",
-        "stat_answered":  "Answered",
-        "stat_compare":   "Comparisons",
-        "stat_lang":      "Language",
-        "stat_jx":        "Jurisdictions",
-        "session_dl":     "⬇ Download my session (CSV)",
+        "clear_history":  "Clear history",
+        "export_pdf":     "PDF",
+        "export_word":    "Word",
         "rate_limit":     "⏳ The language-model rate limit was reached — please wait a moment and try again.",
         "rate_limit_daily": "⏳ Healdar has used today's free AI allowance. It frees up again in {wait} — please try then.",
         "backup_model":   "Answered by the backup AI model, because today's allowance for the main model is used up. Quality may be a little lower than usual.",
         "uncited":        "This answer does not cite specific passages. The pages it was given are listed below — check them before relying on it.",
         "consulted":      "Pages the answer was given",
-        "starter_prompt": "Try asking",
         "weak_match":     "Only loosely related material was found — verify against the source documents before relying on this.",
         "partial_answer": "The documents only partly cover this question. Treat the answer as incomplete.",
         "err_title":      "Healdar is temporarily unavailable",
@@ -160,23 +139,34 @@ T = {
         "err_generic":    "Something went wrong handling that request.",
         "throttled":      "You have reached this session's question limit. Please wait a little before asking again.",
         "references":     "References",
-        "version":        "Version",
         "released":       "Released",
         "corpus_line":    "{docs} official documents · {bodies} regulators",
         "developed_by":   "Developed by",
-        "sources_meta":   "{n} cited sources",
-        "followup_placeholder": "Ask a follow-up, e.g. what if the software works without a clinician?",
-        "new_conversation": "✚ New conversation",
-        "suggested":      "Suggested follow-ups",
+        "followup_placeholder": "Ask a follow-up…",
         "understood_as":  "Understood as",
         "back_to_thread": "← Back to the conversation",
+        "greeting":       "What would you like to know about health AI regulation?",
+        "chat_placeholder": "Ask about health AI regulation…",
+        "disclaimer_short": "Healdar can make mistakes. Check the cited pages. Not legal or regulatory advice.",
+        "new_chat":       "New chat",
+        "today":          "Today",
+        "earlier":        "Earlier",
+        "settings":       "Settings & about",
+        "mode_single":    "One jurisdiction",
+        "mode_compare":   "Compare two",
+        "sources_chip":   "{n} sources",
+        "step_start":     "Starting…",
+        "step_translate": "Translating your question…",
+        "step_plan":      "Understanding your follow-up…",
+        "step_search":    "Searching {docs} official documents…",
+        "step_read":      "Reading {n} passages…",
+        "step_write":     "Writing the answer…",
+        "step_arabic":    "Translating the answer into Arabic…",
+        "step_compare":   "Searching both jurisdictions…",
+        "step_done":      "Answered in {s:.0f} s",
+        "step_failed":    "Something went wrong",
     },
     "ar": {
-        "tagline":        "الذكاء التنظيمي للذكاء الاصطناعي الصحي",
-        "q_placeholder":  "اسأل عن تنظيم الذكاء الاصطناعي الصحي، مثل مراقبة ما بعد التسويق للأجهزة الطبية",
-        "ask":            "اسأل",
-        "disclaimer":     "لأغراض إعلامية فقط، وليست استشارة قانونية أو تنظيمية. تحقّق دائماً من الوثائق الرسمية.",
-        "compare_toggle": "⚖️ المقارنة بين جهتين",
         "jx_label":       "الجهة التنظيمية",
         "compare_left":   "الجهة الأولى",
         "compare_right":  "الجهة الثانية",
@@ -187,33 +177,20 @@ T = {
             "بالوثيقة ورقم الصفحة، وعندما لا تغطي الوثائق السؤال يوضّح ذلك بدلاً من التخمين."
         ),
         "theme_hint":     "يتبع الوضع الفاتح أو الداكن إعدادات جهازك، ويمكنك تغييره في أي وقت من قائمة ⋮ أعلى الصفحة (System / Light / Dark).",
-        "loading":        "جارٍ البحث في الوثائق التنظيمية…",
         "loading_index":  "جارٍ تحميل فهرس الوثائق…",
         "lang_label":     "اللغة",
         "no_context":     "لم يُعثر على محتوى ذي صلة في الوثائق المختارة لهذا السؤال. جرّب جهة أخرى أو أعد صياغة السؤال.",
-        "copy":           "📋 نسخ",
-        "copied":         "✓ تم النسخ",
+        "copy":           "نسخ",
+        "copied":         "تم النسخ",
         "page":           "ص.",
-        "clear_history":  "🗑 مسح السجل",
-        "history_label":  "محادثاتك",
-        "export_pdf":     "📄 PDF",
-        "export_word":    "📝 Word",
-        "session_title":  "📊 جلستك",
-        "session_empty":  "سيظهر هنا ملخص أسئلتك في هذه الجلسة.",
-        "session_note":   "أسئلتك أنت فقط في علامة التبويب هذه. لا يُشارك أي شيء مع الزوار الآخرين، ويُمسح عند إغلاق الصفحة.",
-        "stat_questions": "الأسئلة",
-        "stat_avg":       "متوسط الوقت",
-        "stat_answered":  "تمت الإجابة",
-        "stat_compare":   "المقارنات",
-        "stat_lang":      "اللغة",
-        "stat_jx":        "الجهات",
-        "session_dl":     "⬇ تنزيل جلستي (CSV)",
+        "clear_history":  "مسح السجل",
+        "export_pdf":     "PDF",
+        "export_word":    "Word",
         "rate_limit":     "⏳ تم الوصول إلى حد الطلبات — يرجى الانتظار لحظة ثم المحاولة مجدداً.",
         "rate_limit_daily": "⏳ استنفد هيلدار الحصة المجانية اليومية للذكاء الاصطناعي. ستتوفر مجدداً خلال {wait}، يُرجى المحاولة حينها.",
         "backup_model":   "أُجيب عن هذا السؤال بالنموذج الاحتياطي لأن الحصة اليومية للنموذج الرئيسي نفدت، وقد تكون الجودة أقل قليلاً من المعتاد.",
         "uncited":        "لا تستشهد هذه الإجابة بمقاطع محددة. الصفحات التي أُعطيت لها مدرجة أدناه، فتحقّق منها قبل الاعتماد عليها.",
         "consulted":      "الصفحات التي أُعطيت للإجابة",
-        "starter_prompt": "جرّب أن تسأل",
         "weak_match":     "لم يُعثر إلا على محتوى ضعيف الصلة — يُرجى التحقق من الوثائق الرسمية قبل الاعتماد على هذه الإجابة.",
         "partial_answer": "الوثائق تغطي هذا السؤال جزئياً فقط. اعتبر الإجابة غير مكتملة.",
         "err_title":      "هيلدار غير متاح مؤقتاً",
@@ -223,16 +200,32 @@ T = {
         "err_generic":    "حدث خطأ أثناء معالجة الطلب.",
         "throttled":      "لقد بلغت حد عدد الأسئلة لهذه الجلسة. يُرجى الانتظار قليلاً.",
         "references":     "المصادر",
-        "version":        "الإصدار",
         "released":       "تاريخ الإصدار",
         "corpus_line":    "{docs} وثيقة رسمية · {bodies} جهة تنظيمية",
         "developed_by":   "تطوير",
-        "sources_meta":   "{n} مصادر مستشهد بها",
-        "followup_placeholder": "اطرح سؤال متابعة، مثلاً: ماذا لو عمل البرنامج دون تدخل الطبيب؟",
-        "new_conversation": "✚ محادثة جديدة",
-        "suggested":      "أسئلة متابعة مقترحة",
+        "followup_placeholder": "اطرح سؤال متابعة…",
         "understood_as":  "فُهم السؤال على أنه",
         "back_to_thread": "→ العودة إلى المحادثة",
+        "greeting":       "ماذا تريد أن تعرف عن تنظيم الذكاء الاصطناعي الصحي؟",
+        "chat_placeholder": "اسأل عن تنظيم الذكاء الاصطناعي الصحي…",
+        "disclaimer_short": "قد يخطئ هيلدار. تحقّق من الصفحات المستشهد بها. ليست استشارة قانونية أو تنظيمية.",
+        "new_chat":       "محادثة جديدة",
+        "today":          "اليوم",
+        "earlier":        "سابقاً",
+        "settings":       "الإعدادات وحول هيلدار",
+        "mode_single":    "جهة واحدة",
+        "mode_compare":   "مقارنة جهتين",
+        "sources_chip":   "{n} مصادر",
+        "step_start":     "جارٍ البدء…",
+        "step_translate": "جارٍ ترجمة سؤالك…",
+        "step_plan":      "جارٍ فهم سؤال المتابعة…",
+        "step_search":    "جارٍ البحث في {docs} وثيقة رسمية…",
+        "step_read":      "جارٍ قراءة {n} مقطعاً…",
+        "step_write":     "جارٍ كتابة الإجابة…",
+        "step_arabic":    "جارٍ ترجمة الإجابة إلى العربية…",
+        "step_compare":   "جارٍ البحث في الجهتين…",
+        "step_done":      "أُجيب خلال {s:.0f} ث",
+        "step_failed":    "حدث خطأ",
     },
 }
 
@@ -272,50 +265,59 @@ def release_date_label(lang: str) -> str:
 # ---------------------------------------------------------------------------
 _CSS = """
 <style>
-:root { --hd-accent: #3B5BDB; }
-
-/* Header */
-.hd-header { text-align:center; padding:1rem 0 .3rem; }
-.hd-logo { font-size:2.5rem; line-height:1; }
-.hd-title { font-size:2.4rem; font-weight:800; letter-spacing:-.5px; margin:.25rem 0 0; }
-.hd-tagline { opacity:.72; font-size:1rem; }
-.hd-corpus { display:inline-block; margin-top:.55rem; font-size:.78rem; padding:.2rem .75rem;
-  border-radius:999px; background:color-mix(in srgb, currentColor 6%, transparent);
-  border:1px solid color-mix(in srgb, currentColor 12%, transparent); }
+/* Palette (see .streamlit/config.toml). Accents are mixed with the inherited
+   text colour, so one rule reads on both the light and the dark theme:
+   lighter ochre on charcoal, deeper rust on cream. */
+:root { --hd-accent:#B37845; --hd-sage:#5F7D76; --hd-warn:#B8692F; }
 .hd-rtl { direction:rtl; text-align:right; }
 
-/* Question bubble */
-.hd-q { margin:1.1rem 0 .55rem; padding:.6rem 1rem; border-radius:12px;
-  border-inline-start:3px solid var(--hd-accent);
-  background:color-mix(in srgb, currentColor 4%, transparent); font-size:.95rem; }
+/* Page: room at the bottom for the pinned message box */
+.block-container { padding-top:1.6rem; padding-bottom:9rem; }
+[data-testid="stBottomBlockContainer"] { max-width:52rem; margin:0 auto;
+  padding-top:.6rem; padding-bottom:.5rem; }
+.hd-disclaimer { text-align:center; font-size:.72rem; opacity:.55; margin-top:.2rem; }
+.st-key-hd_composer { gap:.5rem !important; }
+.st-key-hd_composer [data-testid="stPopover"] button { border-radius:999px; min-height:2.6rem;
+  border-color:color-mix(in srgb, var(--hd-sage) 55%, transparent); white-space:nowrap; }
 
-/* Answer card */
-.hd-card { border:1px solid color-mix(in srgb, currentColor 13%, transparent);
-  background:color-mix(in srgb, currentColor 2.5%, transparent);
-  border-radius:14px; padding:1.15rem 1.45rem .85rem; margin:.25rem 0 .55rem;
-  font-size:.97rem; line-height:1.75; }
-.hd-card-head { display:flex; justify-content:space-between; align-items:center;
-  gap:.6rem; margin-bottom:.85rem; flex-wrap:wrap; }
-.hd-badge { display:inline-flex; align-items:center; gap:.35rem; padding:.22rem .8rem;
-  border-radius:999px; font-size:.78rem; font-weight:700; color:#fff; }
+/* First screen */
+.hd-hero { text-align:center; margin:11vh 0 1.6rem; }
+.hd-hero-logo { font-size:2.4rem; line-height:1; }
+.hd-hero-title { font-size:1.75rem; font-weight:700; letter-spacing:-.3px; margin:.75rem 0 .4rem; }
+.hd-hero-sub { font-size:.82rem; opacity:.6; }
+.st-key-hd_chips_home { flex-wrap:wrap; justify-content:center; margin-top:.8rem; }
+.st-key-hd_chips_home button, .st-key-hd_followups button {
+  border-radius:999px; min-height:0; padding:.38rem .95rem;
+  border-color:color-mix(in srgb, var(--hd-sage) 45%, transparent); }
+.st-key-hd_chips_home button p, .st-key-hd_followups button p { font-size:.86rem; text-align:start; }
+.st-key-hd_followups { gap:.45rem; margin:.5rem 0 .2rem; }
+
+/* Your message */
+.hd-user { display:flex; flex-direction:column; align-items:flex-end; margin:1.9rem 0 1rem; }
+.hd-user-bubble { max-width:80%; padding:.65rem 1.05rem; border-radius:20px;
+  background:color-mix(in srgb, var(--hd-sage) 24%, transparent);
+  font-size:.98rem; line-height:1.55; white-space:pre-wrap; overflow-wrap:anywhere; }
+.hd-understood { max-width:80%; margin-top:.35rem; font-size:.76rem; opacity:.6; }
+
+/* Healdar's answer: plain text on the page, no card */
+.hd-answer { font-size:.99rem; line-height:1.75; }
+.hd-answer-head { margin-bottom:.45rem; font-size:.78rem; }
+.hd-jx { display:inline-flex; align-items:center; gap:.4rem; font-weight:600; opacity:.8; }
+.hd-jx-dot { width:8px; height:8px; border-radius:50%; flex-shrink:0; }
+.hd-note { display:flex; gap:.45rem; align-items:flex-start; margin:0 0 .7rem;
+  font-size:.8rem; line-height:1.5; color:color-mix(in srgb, var(--hd-warn) 70%, currentColor); }
+.no-context { opacity:.75; font-style:italic; margin:0; }
 /* Windows has no flag emoji and shows "SA", "AE"... instead. A tiny bundled
    font (see _flag_css) draws them; its unicode-range limits it to the flag
    letters, so every other character keeps Streamlit's own font. Applied only
    where flags appear -- never globally, which would break the icon font. */
-[data-testid="stMarkdownContainer"], .hd-badge,
+[data-testid="stMarkdownContainer"],
 [data-baseweb="select"] div, li[role="option"], li[role="option"] * {
   font-family: "Healdar Flags", "Source Sans", "Source Sans Pro", sans-serif !important; }
-.hd-meta { font-size:.72rem; opacity:.6; }
-.hd-understood { display:block; margin-top:.3rem; font-size:.76rem; font-weight:400; opacity:.72; }
 /* Streamlit's container sets text-align:left, which an answer marked dir="rtl"
    inherited: Arabic ran right to left but hugged the left edge. "start"
    follows each answer's own direction. */
 .hd-body, .hd-body :where(p, li, h1, h2, h3, h4, h5, h6, blockquote) { text-align:start; }
-/* Question lists read as lists: left-aligned, not centred button captions.
-   Keyed containers give a stable class; Streamlit's own button markup is not. */
-.st-key-hd_history button, .st-key-hd_history button *,
-.st-key-hd_followups button, .st-key-hd_followups button * {
-  justify-content:flex-start !important; text-align:left !important; }
 .hd-body p { margin:0 0 .75rem; }
 .hd-body ul, .hd-body ol { margin:0 0 .85rem; padding-inline-start:1.4rem; }
 .hd-body li { margin-bottom:.35rem; }
@@ -326,27 +328,26 @@ _CSS = """
 .ans-table table { border-collapse:collapse; width:100%; font-size:.86rem; }
 .ans-table th, .ans-table td { border:1px solid color-mix(in srgb, currentColor 15%, transparent);
   padding:.4rem .6rem; text-align:start; vertical-align:top; }
-.ans-table th { background:color-mix(in srgb, currentColor 6%, transparent); }
-.fn-ref { color:color-mix(in srgb, var(--hd-accent) 72%, currentColor); font-size:.72em;
+.ans-table th { background:color-mix(in srgb, var(--hd-sage) 14%, transparent); }
+.fn-ref { color:color-mix(in srgb, var(--hd-accent) 78%, currentColor); font-size:.72em;
   font-weight:700; vertical-align:super; cursor:help; margin-inline-start:1px; }
 
-/* Notices */
-.notice { display:flex; gap:.5rem; align-items:flex-start;
-  background:color-mix(in srgb, #D69E2E 13%, transparent);
-  border:1px solid color-mix(in srgb, #D69E2E 45%, transparent);
-  border-radius:9px; padding:.55rem .8rem; margin:0 0 .85rem; font-size:.84rem; line-height:1.5; }
-.no-context { opacity:.78; font-style:italic; text-align:center; padding:1.1rem 0; }
-
-/* References — native <details>, so they open without any JavaScript */
-.refs-section { border-top:1px solid color-mix(in srgb, currentColor 12%, transparent);
-  margin-top:1rem; padding-top:.55rem; }
-.refs-title { font-size:.68rem; font-weight:700; letter-spacing:1px; text-transform:uppercase;
-  opacity:.55; margin-bottom:.25rem; }
+/* Sources: a chip that opens the reference list */
+details.hd-sources { margin-top:.35rem; }
+details.hd-sources > summary { list-style:none; display:inline-flex; align-items:center; gap:.4rem;
+  cursor:pointer; font-size:.8rem; padding:.24rem .8rem; border-radius:999px;
+  border:1px solid color-mix(in srgb, var(--hd-sage) 50%, transparent); }
+details.hd-sources > summary::-webkit-details-marker { display:none; }
+details.hd-sources > summary::after { content:"▸"; font-size:.7rem; opacity:.7; }
+details.hd-sources[open] > summary::after { content:"▾"; }
+details.hd-sources > summary:hover { background:color-mix(in srgb, var(--hd-sage) 14%, transparent); }
+.hd-sources .refs-section { margin-top:.4rem; }
+.hd-sources .refs-title { display:none; }
 details.ref > summary { list-style:none; display:flex; align-items:center; gap:.5rem;
   cursor:pointer; padding:.3rem .45rem; border-radius:7px; font-size:.83rem; }
 details.ref > summary::-webkit-details-marker { display:none; }
 details.ref > summary:hover { background:color-mix(in srgb, currentColor 6%, transparent); }
-.ref-num { font-weight:700; color:color-mix(in srgb, var(--hd-accent) 72%, currentColor);
+.ref-num { font-weight:700; color:color-mix(in srgb, var(--hd-accent) 78%, currentColor);
   min-width:1.7rem; font-size:.78rem; }
 .ref-dot { width:8px; height:8px; border-radius:50%; flex-shrink:0; }
 .ref-label { flex:1; opacity:.88; line-height:1.35; }
@@ -359,38 +360,34 @@ details.ref[open] .ref-toggle::after { content:"▴"; }
   font-size:.8rem; line-height:1.6; white-space:pre-wrap; max-height:15rem; overflow:auto; }
 .refs-section.hd-rtl .ref-excerpt { margin:.15rem 2.2rem .55rem 0; border-left:none;
   border-right:3px solid; border-radius:6px 0 0 6px; }
-.disclaimer { font-size:.74rem; opacity:.58; margin-top:.8rem; padding-top:.6rem;
-  border-top:1px solid color-mix(in srgb, currentColor 10%, transparent); text-align:center; }
+
+/* Actions under an answer: copy, PDF, Word, thumbs */
+[class*="st-key-hd_actions"] { gap:.1rem !important; margin:.1rem 0 .3rem; }
+[class*="st-key-hd_actions"] button { min-height:2rem; padding:.1rem .5rem; opacity:.72; }
+[class*="st-key-hd_actions"] button:hover { opacity:1; }
 
 /* Sidebar */
+.hd-brand { font-weight:800; font-size:1.25rem; margin:-.6rem 0 .9rem; }
 .sidebar-label { font-size:.68rem; font-weight:700; letter-spacing:1px; text-transform:uppercase;
-  opacity:.58; margin:.85rem 0 .2rem; }
-.hd-brand { display:flex; align-items:center; gap:.5rem; flex-wrap:wrap; }
-.hd-brand-name { font-weight:800; font-size:1.3rem; }
-.hd-ver { display:inline-block; font-size:.72rem; padding:.12rem .55rem; border-radius:999px;
-  font-weight:700; background:color-mix(in srgb, var(--hd-accent) 16%, transparent);
-  color:color-mix(in srgb, var(--hd-accent) 75%, currentColor); }
-.hd-ver-date { font-size:.74rem; opacity:.65; margin:.15rem 0 .2rem; }
-.hd-stats { display:grid; grid-template-columns:1fr 1fr; gap:.45rem; margin:.2rem 0 .55rem; }
-.hd-stat { border:1px solid color-mix(in srgb, currentColor 12%, transparent);
-  border-radius:9px; padding:.4rem .55rem; }
-.hd-stat-l { font-size:.68rem; opacity:.62; }
-.hd-stat-v { font-size:1.12rem; font-weight:700; }
-.hd-bar { display:flex; align-items:center; gap:.45rem; font-size:.76rem; margin:.15rem 0; }
-.hd-bar-name { width:6.2rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.hd-bar-track { flex:1; height:6px; border-radius:4px;
+  opacity:.58; margin:1rem 0 .2rem; }
+.st-key-hd_history { gap:.1rem; }
+.st-key-hd_history .sidebar-label { margin:1.2rem 0 1.1rem; padding-inline-start:.6rem; }
+.st-key-hd_history button, .st-key-hd_history button * {
+  justify-content:flex-start !important; text-align:start !important; }
+.st-key-hd_history button { min-height:2.1rem; padding:.2rem .6rem; }
+.st-key-hd_history button p { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.st-key-hd_history [data-testid="stBaseButton-secondary"] { border-color:transparent;
   background:color-mix(in srgb, currentColor 10%, transparent); }
-.hd-bar-fill { height:6px; border-radius:4px; background:var(--hd-accent); }
-.hd-small { font-size:.74rem; opacity:.65; line-height:1.45; }
-.hd-foot { margin-top:1.2rem; padding-top:.75rem;
-  border-top:1px solid color-mix(in srgb, currentColor 12%, transparent); font-size:.76rem; }
+.hd-side-gap { height:1.4rem; }
+.hd-foot-line { font-size:.7rem; opacity:.55; margin-top:.6rem; text-align:center; }
+.hd-small { font-size:.78rem; opacity:.72; line-height:1.5; }
 a.hd-li { display:inline-flex; align-items:center; gap:.35rem; margin-top:.35rem;
   padding:.25rem .65rem; border-radius:5px; background:#0A66C2; color:#fff !important;
   text-decoration:none !important; font-weight:600; font-size:.72rem; }
-[data-testid="stSidebar"] [data-testid="stBaseButton-tertiary"] {
-  justify-content:flex-start; text-align:start; }
-[data-testid="stSidebar"] [data-testid="stBaseButton-tertiary"] p {
-  white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+
+/* Startup error card */
+.hd-card { border:1px solid color-mix(in srgb, currentColor 13%, transparent);
+  border-radius:14px; padding:1.1rem 1.4rem; margin-top:2rem; }
 </style>
 """
 
@@ -459,9 +456,9 @@ def prettify_filename(filename: str) -> str:
     return Path(filename).stem.replace("_", " ")
 
 
-def badge_html(jx_key: str, lang: str) -> str:
+def jx_tag_html(jx_key: str, lang: str) -> str:
     j = JURISDICTIONS[jx_key]
-    return (f'<span class="hd-badge" style="background:{j["color"]}">'
+    return (f'<span class="hd-jx"><span class="hd-jx-dot" style="background:{j["color"]}"></span>'
             f'{j["flag"]} {_html.escape(jx_short(jx_key, lang))}</span>')
 
 
@@ -600,16 +597,20 @@ def _copy_component_html(text: str, label_copy: str, label_copied: str) -> str:
     return (
         '<!DOCTYPE html><html><head><meta charset="utf-8"><style>'
         '*{margin:0;padding:0;box-sizing:border-box}'
-        'body{background:transparent;font-family:"Source Sans Pro",sans-serif}'
-        'button{background:transparent;border:1px solid rgba(128,138,160,.55);'
-        'color:#7d879c;border-radius:8px;font-size:14px;cursor:pointer;width:100%;'
-        'height:38px;transition:border-color .15s,color .15s}'
-        'button:hover{border-color:#3B5BDB;color:#3B5BDB}'
-        '</style></head><body><button id="cb"></button><script>'
+        'body{background:transparent;font-family:"Source Sans Pro","Source Sans",sans-serif}'
+        'button{display:inline-flex;align-items:center;gap:6px;background:transparent;border:none;'
+        'color:#8a929f;border-radius:8px;font-size:14px;cursor:pointer;height:32px;padding:0 8px}'
+        'button:hover{background:rgba(128,138,150,.16);color:#C08A55}'
+        'svg{width:15px;height:15px}'
+        '</style></head><body><button id="cb">'
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" '
+        'stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/>'
+        '<path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>'
+        '<span id="lb"></span></button><script>'
         f'var TEXT={text_js},COPY={copy_js},DONE={done_js};'
-        'var b=document.getElementById("cb");b.textContent=COPY;'
+        'var b=document.getElementById("cb"),l=document.getElementById("lb");l.textContent=COPY;'
         'b.addEventListener("click",function(){'
-        'function done(){b.textContent=DONE;setTimeout(function(){b.textContent=COPY;},1500);}'
+        'function done(){l.textContent=DONE;setTimeout(function(){l.textContent=COPY;},1500);}'
         'if(navigator.clipboard){navigator.clipboard.writeText(TEXT).then(done,fallback);}else{fallback();}'
         'function fallback(){var t=document.createElement("textarea");t.value=TEXT;'
         't.style.cssText="position:fixed;opacity:0";document.body.appendChild(t);t.select();'
@@ -643,15 +644,25 @@ def understood_as(result: RAGAnswer) -> str:
 
 
 def render_question_bubble(question: str, lang: str, understood: str = "") -> None:
-    rtl = " hd-rtl" if formatting.is_rtl_text(question) else ""
+    """Your message, on the right (on the left in the Arabic interface)."""
+    side = ' dir="rtl"' if lang == "ar" else ""
+    text_dir = "rtl" if formatting.is_rtl_text(question) else "ltr"
     # A rewritten follow-up is shown, so the reader can see what was searched.
-    extra = (f'<span class="hd-understood">{_html.escape(T[lang]["understood_as"])}: '
-             f'<span dir="ltr">{_html.escape(understood)}</span></span>' if understood else "")
-    st.markdown(f'<div class="hd-q{rtl}">🔍 {_html.escape(question)}{extra}</div>',
-                unsafe_allow_html=True)
+    extra = (f'<div class="hd-understood">{_html.escape(T[lang]["understood_as"])}: '
+             f'<span dir="ltr">{_html.escape(understood)}</span></div>' if understood else "")
+    st.markdown(f'<div class="hd-user"{side}><div class="hd-user-bubble" dir="{text_dir}">'
+                f'{_html.escape(question)}</div>{extra}</div>', unsafe_allow_html=True)
 
 
-def render_answer(result: RAGAnswer, jx_key: str, lang: str, card_id: str = "") -> None:
+def _on_feedback(entry: dict, key: str) -> None:
+    """Keep the visitor's 👍/👎 with the answer, and in the usage records."""
+    score = st.session_state.get(key)
+    entry["feedback"] = score
+    _analytics.log_feedback(entry.get("qid"), score)
+
+
+def render_answer(result: RAGAnswer, jx_key: str, lang: str, card_id: str = "",
+                  entry: dict | None = None) -> None:
     card_id = card_id or jx_key
     indexed_cited = select_cited_sources(result.answer, result.sources)
     strip_sources, uncited = displayed_sources(result)
@@ -660,8 +671,8 @@ def render_answer(result: RAGAnswer, jx_key: str, lang: str, card_id: str = "") 
         for idx, s in indexed_cited
     }
 
-    # Say plainly when the evidence is thin, rather than presenting a hedged
-    # answer with the same confidence as a solid one.
+    # Say plainly when the evidence is thin -- in one quiet line rather than a
+    # stack of banners, but never left out.
     notices = []
     if not result.no_context:
         used = getattr(result, "model", "")
@@ -673,43 +684,37 @@ def render_answer(result: RAGAnswer, jx_key: str, lang: str, card_id: str = "") 
             notices.append(T[lang]["weak_match"])
         if getattr(result, "coverage", "full") == "partial":
             notices.append(T[lang]["partial_answer"])
-    notice_html = "".join(
-        f'<div class="notice"><span>⚠️</span><span>{_html.escape(n)}</span></div>'
-        for n in notices
-    )
+    note_html = (f'<div class="hd-note"><span>⚠</span><span>'
+                 f'{" ".join(_html.escape(n) for n in notices)}</span></div>' if notices else "")
 
     # Direction follows the answer, not the interface: an Arabic question asked
     # with the English interface got its Arabic answer laid out left to right.
     rtl_answer = formatting.is_rtl_text(result.answer)
     dir_attr = ' dir="rtl"' if rtl_answer else ""
+    head = f'<div class="hd-answer-head">{jx_tag_html(jx_key, lang)}</div>'
     if result.no_context:
         body = f'<p class="no-context">{_html.escape(T[lang]["no_context"])}</p>'
-        meta = ""
+        sources_html = ""
     else:
-        body = f'{notice_html}<div class="hd-body"{dir_attr}>{text_to_html(result.answer, tooltips)}</div>'
-        meta = (f'<span class="hd-meta">'
-                f'{_html.escape(T[lang]["sources_meta"].format(n=len(indexed_cited)))}</span>'
-                if indexed_cited else "")
-
-    st.markdown(
-        f'<div class="hd-card"><div class="hd-card-head">{badge_html(jx_key, lang)}{meta}</div>'
-        f'{body}{source_strip_html(strip_sources, lang, card_id, title=T[lang]["consulted"] if uncited else None)}'
-        f'<div class="disclaimer">{_html.escape(T[lang]["disclaimer"])}</div></div>',
-        unsafe_allow_html=True,
-    )
+        body = f'{note_html}<div class="hd-body">{text_to_html(result.answer, tooltips)}</div>'
+        label = T[lang]["consulted"] if uncited else T[lang]["sources_chip"].format(n=len(strip_sources))
+        sources_html = (f'<details class="hd-sources"><summary>{_html.escape(label)}</summary>'
+                        f'{source_strip_html(strip_sources, lang, card_id)}</details>'
+                        if strip_sources else "")
+    st.markdown(f'<div class="hd-answer"{dir_attr}>{head}{body}{sources_html}</div>',
+                unsafe_allow_html=True)
 
     if result.no_context:
         return
 
     plain = formatting.to_plain(config.CITATION_RE.sub(r"[\1]", result.answer))
-    copy_html = _copy_component_html(plain, T[lang]["copy"], T[lang]["copied"])
     fname = f"healdar_{jx_key}_{_export._file_date()}"
     label = jx_short(jx_key, "en")
     sources = tuple(strip_sources)
-    col_copy, col_pdf, col_word, _ = st.columns([1, 1, 1, 3])
-    with col_copy:
-        _components.html(copy_html, height=42)
-    with col_pdf:
+    with st.container(horizontal=True, gap="small", vertical_alignment="center",
+                      key=f"hd_actions_{card_id}"):
+        st.iframe(_copy_component_html(plain, T[lang]["copy"], T[lang]["copied"]),
+                  height=34, width=92)
         st.download_button(
             T[lang]["export_pdf"],
             # An Arabic answer exports in Arabic; its English version is the
@@ -718,18 +723,21 @@ def render_answer(result: RAGAnswer, jx_key: str, lang: str, card_id: str = "") 
                         result.question_en, result.answer_en) if rtl_answer else
              _pdf_bytes(result.question_en or result.question,
                         result.answer_en or result.answer, sources, label, result.question)),
-            file_name=f"{fname}.pdf", mime="application/pdf",
-            width="stretch", key=f"pdf_{card_id}_{id(result)}",
+            file_name=f"{fname}.pdf", mime="application/pdf", type="tertiary",
+            icon=":material/picture_as_pdf:", key=f"pdf_{card_id}_{id(result)}",
         )
-    with col_word:
         st.download_button(
             T[lang]["export_word"],
             _docx_bytes(result.question, result.answer, sources, label,
                         "ar" if rtl_answer else "en"),
             file_name=f"{fname}.docx",
             mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-            width="stretch", key=f"word_{card_id}_{id(result)}",
+            type="tertiary", icon=":material/description:", key=f"word_{card_id}_{id(result)}",
         )
+        if entry is not None and entry.get("qid"):
+            fb_key = f"fb_{entry['qid']}"
+            st.feedback("thumbs", key=fb_key, default=entry.get("feedback"),
+                        on_change=_on_feedback, args=(entry, fb_key))
 
 
 # ---------------------------------------------------------------------------
@@ -814,79 +822,6 @@ def record_query() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Session statistics — this visitor's own questions only, kept in session_state
-# ---------------------------------------------------------------------------
-def log_session_query(lang: str, mode: str, jurisdictions: list[str], seconds: float,
-                      answered: bool, coverage: str) -> None:
-    st.session_state.session_log.append({
-        "time":          datetime.now().strftime("%H:%M:%S"),
-        "language":      lang,
-        "mode":          mode,
-        "jurisdictions": " + ".join(jurisdictions),
-        "seconds":       round(seconds, 1),
-        "answered":      answered,
-        "coverage":      coverage,
-    })
-
-
-def session_csv(log: list[dict]) -> bytes:
-    buf = io.StringIO()
-    writer = csv.DictWriter(buf, fieldnames=["time", "language", "mode", "jurisdictions",
-                                             "seconds", "answered", "coverage"])
-    writer.writeheader()
-    writer.writerows(log)
-    return buf.getvalue().encode("utf-8-sig")
-
-
-def render_session_panel(lang: str) -> None:
-    log = st.session_state.session_log
-    if not log:
-        st.caption(T[lang]["session_empty"])
-        st.caption(T[lang]["session_note"])
-        return
-
-    n = len(log)
-    avg = sum(r["seconds"] for r in log) / n
-    answered = round(100 * sum(1 for r in log if r["answered"]) / n)
-    compares = sum(1 for r in log if r["mode"] == "compare")
-    stats = [(T[lang]["stat_questions"], n), (T[lang]["stat_avg"], f"{avg:.0f}s"),
-             (T[lang]["stat_answered"], f"{answered}%"), (T[lang]["stat_compare"], compares)]
-    st.markdown(
-        '<div class="hd-stats">' + "".join(
-            f'<div class="hd-stat"><div class="hd-stat-l">{_html.escape(str(k))}</div>'
-            f'<div class="hd-stat-v">{_html.escape(str(v))}</div></div>' for k, v in stats
-        ) + "</div>",
-        unsafe_allow_html=True,
-    )
-
-    def bars(title: str, counts: dict[str, int]) -> str:
-        top = max(counts.values())
-        rows = "".join(
-            f'<div class="hd-bar"><span class="hd-bar-name">{_html.escape(k)}</span>'
-            f'<div class="hd-bar-track"><div class="hd-bar-fill" style="width:{round(100 * v / top)}%"></div></div>'
-            f'<span>{v}</span></div>'
-            for k, v in sorted(counts.items(), key=lambda kv: -kv[1])
-        )
-        return f'<div class="sidebar-label">{_html.escape(title)}</div>{rows}'
-
-    langs: dict[str, int] = {}
-    jxs: dict[str, int] = {}
-    for r in log:
-        name = "English" if r["language"] == "en" else "العربية"
-        langs[name] = langs.get(name, 0) + 1
-        for key in r["jurisdictions"].split(" + "):
-            if key in JURISDICTIONS:
-                label = jx_short(key, lang)
-                jxs[label] = jxs.get(label, 0) + 1
-    st.markdown(bars(T[lang]["stat_lang"], langs) + (bars(T[lang]["stat_jx"], jxs) if jxs else ""),
-                unsafe_allow_html=True)
-    st.download_button(T[lang]["session_dl"], session_csv(log),
-                       file_name=f"healdar_session_{_export._file_date()}.csv",
-                       mime="text/csv", width="stretch", key="session_csv")
-    st.caption(T[lang]["session_note"])
-
-
-# ---------------------------------------------------------------------------
 # Optional disk persistence of chat history (off by default)
 # ---------------------------------------------------------------------------
 _SESSION_FILE = PROJECT_ROOT / "data" / "runtime" / "last_session.json"
@@ -959,13 +894,13 @@ def init_state() -> None:
                 st.session_state["used_jx_r"] = last.get("jx_r")
 
     defaults: dict = {
-        "lang": "en", "compare": False, "q_input": "", "pending_q": None,
+        "lang": "en", "compare": False, "pending_q": None, "cmp_from": 0,
         "scroll_latest": False, "active_conv": 1, "conv_seq": 1,
         "last_jx": "all", "last_result": None,
         "last_jx_l": "sfda", "last_jx_r": "eu",
         "last_result_l": None, "last_result_r": None,
         "used_jx": None, "used_jx_l": None, "used_jx_r": None,
-        "chat_history": [], "selected_hist_idx": None, "session_log": [],
+        "chat_history": [], "selected_hist_idx": None,
     }
     for k, v in defaults.items():
         if k not in st.session_state:
@@ -973,25 +908,26 @@ def init_state() -> None:
 
 
 def _ask_starter(question: str) -> None:
-    """Starter and suggested follow-up buttons ask directly."""
+    """Suggestion chips ask directly."""
     st.session_state.pending_q = question
     st.session_state.selected_hist_idx = None
 
 
-def _on_submit() -> None:
-    """Queue the typed question and empty the box, ready for a follow-up."""
-    q = st.session_state.get("q_input", "").strip()
+def _on_chat_submit() -> None:
+    """Queue the typed question; the page then runs it."""
+    q = (st.session_state.get("chat_box") or "").strip()
     if q:
         st.session_state.pending_q = q
         st.session_state.selected_hist_idx = None
-    st.session_state.q_input = ""
 
 
 def _new_conversation() -> None:
-    """Start a fresh thread. Earlier ones stay in the sidebar, ready to reopen."""
+    """Start a fresh chat. Earlier ones stay in the sidebar, ready to reopen."""
     st.session_state.conv_seq += 1
     st.session_state.active_conv = st.session_state.conv_seq
     st.session_state.selected_hist_idx = None
+    # A comparison made before this point belongs to the previous chat.
+    st.session_state.cmp_from = len(st.session_state.chat_history)
 
 
 def _back_to_thread() -> None:
@@ -1007,13 +943,14 @@ def current_thread() -> list[dict]:
 
 def _open_conversation(conv: int) -> None:
     """Reopen an earlier conversation where it left off, ready for a follow-up."""
-    st.session_state.active_conv = conv
-    st.session_state.selected_hist_idx = None
-    st.session_state.compare = False
+    ss = st.session_state
+    ss.active_conv = conv
+    ss.selected_hist_idx = None
+    ss.compare, ss.w_mode = False, "single"
     turns = current_thread()
     if turns:   # carry on in the jurisdiction that conversation used
-        st.session_state.last_jx = turns[-1].get("jurisdiction", st.session_state.last_jx)
-    st.session_state.scroll_latest = True
+        ss.last_jx = ss.w_jx = turns[-1].get("jurisdiction", ss.last_jx)
+    ss.scroll_latest = True
 
 
 def _open_comparison(idx: int) -> None:
@@ -1029,143 +966,175 @@ def _clear_history() -> None:
     save_session([])
 
 
+def _sync_picker() -> None:
+    """
+    Copy the jurisdiction picker into the app's own state. As a callback it
+    runs before the page is drawn, so the view always matches the choice.
+    """
+    ss = st.session_state
+    ss.compare = ss.get("w_mode") == "compare"
+    ss.last_jx = ss.get("w_jx", ss.last_jx)
+    ss.last_jx_l = ss.get("w_jx_l", ss.last_jx_l)
+    ss.last_jx_r = ss.get("w_jx_r", ss.last_jx_r)
+    ss.selected_hist_idx = None
+
+
+def _set_language() -> None:
+    st.session_state.lang = "ar" if st.session_state.w_lang == "العربية" else "en"
+
+
 # ---------------------------------------------------------------------------
-# Sidebar
+# Sidebar: new chat, past chats, settings
 # ---------------------------------------------------------------------------
-def render_sidebar(lang: str) -> tuple[str, bool]:
+def _history_groups(items: list[dict]) -> dict[str, list[dict]]:
+    """Split the sidebar list into Today and Earlier."""
+    today = date.today()
+    groups: dict[str, list[dict]] = {"today": [], "earlier": []}
+    for it in items:
+        ts = st.session_state.chat_history[it["last"]].get("ts")
+        when = date.fromtimestamp(ts) if ts else today
+        groups["today" if when == today else "earlier"].append(it)
+    return groups
+
+
+def render_sidebar(lang: str) -> None:
+    ss = st.session_state
     with st.sidebar:
-        st.markdown(
-            f'<div class="hd-brand"><span class="hd-brand-name">📡🩺 Healdar</span>'
-            f'<span class="hd-ver">v{config.APP_VERSION}</span></div>'
-            f'<div class="hd-ver-date">{T[lang]["released"]}: {release_date_label(lang)}</div>',
-            unsafe_allow_html=True,
-        )
-        # Starting over is one obvious click at the top, not a small link at the
-        # bottom of a long conversation.
-        if current_thread() and not st.session_state.get("compare"):
-            st.button(T[lang]["new_conversation"], key="new_conv_sidebar", type="primary",
-                      width="stretch", on_click=_new_conversation)
+        st.markdown('<div class="hd-brand">📡🩺 Healdar</div>', unsafe_allow_html=True)
+        st.button(T[lang]["new_chat"], key="new_chat", icon=":material/edit_square:",
+                  width="stretch", on_click=_new_conversation)
 
-        st.markdown(f'<div class="sidebar-label">{T[lang]["lang_label"]}</div>',
-                    unsafe_allow_html=True)
-        pick = st.radio("lang_radio", ["English", "العربية"], index=0 if lang == "en" else 1,
-                        horizontal=True, label_visibility="collapsed")
-        chosen = "en" if pick == "English" else "ar"
-        if chosen != lang:
-            st.session_state.lang = chosen
-            st.rerun()
-
-        st.divider()
-        compare = st.toggle(T[lang]["compare_toggle"], value=st.session_state.compare)
-        st.session_state.compare = compare
-
-        keys = list(JURISDICTIONS)
-        if not compare:
-            st.markdown(f'<div class="sidebar-label">{T[lang]["jx_label"]}</div>',
-                        unsafe_allow_html=True)
-            opts = [jx_display(k, lang) for k in keys]
-            sel = st.selectbox("jx_single", opts, index=keys.index(st.session_state.last_jx),
-                               label_visibility="collapsed")
-            st.session_state.last_jx = keys[opts.index(sel)]
-        else:
-            cmp_keys = [k for k in keys if k != "all"]
-            opts = [jx_display(k, lang) for k in cmp_keys]
-            for side, label, fallback in (("l", "compare_left", 0), ("r", "compare_right", 1)):
-                st.markdown(f'<div class="sidebar-label">{T[lang][label]}</div>',
-                            unsafe_allow_html=True)
-                cur = st.session_state[f"last_jx_{side}"]
-                idx = cmp_keys.index(cur) if cur in cmp_keys else fallback
-                sel = st.selectbox(f"jx_{side}", opts, index=idx, label_visibility="collapsed")
-                st.session_state[f"last_jx_{side}"] = cmp_keys[opts.index(sel)]
-
-        items = history_items(st.session_state.chat_history)
+        items = history_items(ss.chat_history)
         if items:
-            st.divider()
-            st.markdown(f'<div class="sidebar-label">{T[lang]["history_label"]}</div>',
-                        unsafe_allow_html=True)
-            sel_idx = st.session_state.selected_hist_idx
+            sel_idx = ss.selected_hist_idx
             with st.container(key="hd_history"):
-                for it in items:
-                    title = it["title"]
-                    short = (title[:40] + "…") if len(title) > 40 else title
-                    if it["kind"] == "conv":
-                        on = (sel_idx is None and not compare
-                              and it["key"] == st.session_state.active_conv)
-                        turns = f"  ({it['turns']})" if it["turns"] > 1 else ""
-                        st.button(f"{'● ' if on else ''}{short}{turns}", key=f"conv_btn_{it['key']}",
-                                  type="tertiary", width="stretch", help=title,
-                                  on_click=_open_conversation, args=(it["key"],))
-                    else:
-                        on = sel_idx == it["key"]
-                        st.button(f"{'● ' if on else ''}⚖️ {short}", key=f"cmp_btn_{it['key']}",
-                                  type="tertiary", width="stretch", help=title,
-                                  on_click=_open_comparison, args=(it["key"],))
-            st.button(T[lang]["clear_history"], width="stretch", on_click=_clear_history)
+                for group, its in _history_groups(items).items():
+                    if not its:
+                        continue
+                    st.markdown(f'<div class="sidebar-label">{T[lang][group]}</div>',
+                                unsafe_allow_html=True)
+                    for it in its:
+                        if it["kind"] == "conv":
+                            on = sel_idx is None and not ss.compare and it["key"] == ss.active_conv
+                            st.button(it["title"], key=f"conv_btn_{it['key']}", width="stretch",
+                                      type="secondary" if on else "tertiary", help=it["title"],
+                                      on_click=_open_conversation, args=(it["key"],))
+                        else:
+                            on = sel_idx == it["key"]
+                            st.button(it["title"], key=f"cmp_btn_{it['key']}", width="stretch",
+                                      type="secondary" if on else "tertiary", help=it["title"],
+                                      icon=":material/compare_arrows:",
+                                      on_click=_open_comparison, args=(it["key"],))
+            st.button(T[lang]["clear_history"], key="clear_hist", type="tertiary",
+                      icon=":material/delete:", on_click=_clear_history)
 
-        st.divider()
-        with st.expander(T[lang]["session_title"]):
-            render_session_panel(lang)
-
-        with st.expander(T[lang]["about_title"]):
+        st.markdown('<div class="hd-side-gap"></div>', unsafe_allow_html=True)
+        if "w_lang" not in ss:
+            ss.w_lang = "English" if lang == "en" else "العربية"
+        rtl = " hd-rtl" if lang == "ar" else ""
+        with st.popover(T[lang]["settings"], icon=":material/settings:", width="stretch"):
+            st.radio(T[lang]["lang_label"], ["English", "العربية"], key="w_lang",
+                     horizontal=True, on_change=_set_language)
+            st.divider()
             docs, bodies = corpus_stats()
-            rtl = " hd-rtl" if lang == "ar" else ""
             st.markdown(
-                f'<div class="hd-small{rtl}" style="opacity:.85">{_html.escape(T[lang]["about_body"])}</div>'
+                f'<div class="{rtl}"><b>{_html.escape(T[lang]["about_title"])}</b></div>'
+                f'<div class="hd-small{rtl}">{_html.escape(T[lang]["about_body"])}</div>'
                 + (f'<div class="hd-small{rtl}" style="margin-top:.5rem">'
                    f'{_html.escape(T[lang]["corpus_line"].format(docs=docs, bodies=bodies))}</div>'
                    if docs else "")
-                + f'<div class="hd-small{rtl}" style="margin-top:.5rem">{_html.escape(T[lang]["theme_hint"])}</div>',
+                + f'<div class="hd-small{rtl}" style="margin-top:.5rem">'
+                  f'{_html.escape(T[lang]["theme_hint"])}</div>',
                 unsafe_allow_html=True,
             )
-
-        st.markdown(
-            f'<div class="hd-foot">'
-            f'<div class="hd-small">{T[lang]["developed_by"]}</div>'
-            f'<div style="font-weight:700">Mohammed R. S. Sunoqrot</div>'
-            f'<a class="hd-li" href="https://www.linkedin.com/in/mohammed-r-s-sunoqrot" '
-            f'target="_blank" rel="noopener noreferrer">in&nbsp; LinkedIn</a>'
-            f'<div class="hd-small" style="margin-top:.6rem">Healdar v{config.APP_VERSION} · '
-            f'{T[lang]["released"]} {release_date_label(lang)}</div>'
-            f'</div>',
-            unsafe_allow_html=True,
-        )
-    return st.session_state.lang, compare
+            st.divider()
+            st.markdown(
+                f'<div class="hd-small">{T[lang]["developed_by"]}</div>'
+                f'<div style="font-weight:700">Mohammed R. S. Sunoqrot</div>'
+                f'<a class="hd-li" href="https://www.linkedin.com/in/mohammed-r-s-sunoqrot" '
+                f'target="_blank" rel="noopener noreferrer">in&nbsp; LinkedIn</a>'
+                f'<div class="hd-small" style="margin-top:.6rem">Healdar v{config.APP_VERSION} · '
+                f'{T[lang]["released"]} {release_date_label(lang)}</div>',
+                unsafe_allow_html=True,
+            )
+        st.markdown(f'<div class="hd-foot-line">Healdar v{config.APP_VERSION} · '
+                    f'Mohammed R. S. Sunoqrot</div>', unsafe_allow_html=True)
 
 
 # ---------------------------------------------------------------------------
-# Main
+# The message box, with the jurisdiction picker beside it
 # ---------------------------------------------------------------------------
+# A fixed script (no visitor input), so letting st.html run it is safe.
 _SCROLL_JS = (
-    "<script>setTimeout(function(){var d=window.parent.document;"
-    "var q=d.querySelectorAll('.hd-q');if(q.length){q[q.length-1]"
+    "<script>setTimeout(function(){var d=document;"
+    "var q=d.querySelectorAll('.hd-user');if(q.length){q[q.length-1]"
     ".scrollIntoView({behavior:'smooth',block:'start'});}},350);</script>"
 )
 
 
-def question_form(lang: str, placeholder: str) -> None:
-    """The question box. Submitting queues the question; the page then runs it."""
-    _, mid, _ = st.columns([1, 8, 1])
-    with mid, st.form("question_form", clear_on_submit=False, border=False):
-        c_in, c_btn = st.columns([6, 1], vertical_alignment="bottom")
-        with c_in:
-            st.text_input("question", placeholder=placeholder,
-                          key="q_input", label_visibility="collapsed")
-        with c_btn:
-            st.form_submit_button(f"🔍 {T[lang]['ask']}", type="primary",
-                                  width="stretch", on_click=_on_submit)
+def picker_label(lang: str) -> str:
+    ss = st.session_state
+    if ss.compare:
+        left, right = JURISDICTIONS[ss.last_jx_l]["flag"], JURISDICTIONS[ss.last_jx_r]["flag"]
+        return (f"{left} {jx_short(ss.last_jx_l, lang)}  ⇄  "
+                f"{right} {jx_short(ss.last_jx_r, lang)}")
+    return f'{JURISDICTIONS[ss.last_jx]["flag"]} {jx_short(ss.last_jx, lang)}'
 
 
-def render_starters(lang: str) -> None:
+def render_jx_picker(lang: str) -> None:
+    ss = st.session_state
+    keys = list(JURISDICTIONS)
+    cmp_keys = [k for k in keys if k != "all"]
+    # Widget state is dropped while a widget is hidden, so reseed each one
+    # from the app's own copy before drawing it.
+    for widget, value in (("w_mode", "compare" if ss.compare else "single"),
+                          ("w_jx", ss.last_jx), ("w_jx_l", ss.last_jx_l), ("w_jx_r", ss.last_jx_r)):
+        if widget not in ss:
+            ss[widget] = value
+    with st.popover(picker_label(lang), help=T[lang]["jx_label"]):
+        st.segmented_control(
+            T[lang]["jx_label"], ["single", "compare"], key="w_mode", required=True,
+            format_func=lambda m: T[lang]["mode_single" if m == "single" else "mode_compare"],
+            label_visibility="collapsed", on_change=_sync_picker,
+        )
+        if ss.w_mode == "compare":
+            for side, label in (("l", "compare_left"), ("r", "compare_right")):
+                st.selectbox(T[lang][label], cmp_keys, key=f"w_jx_{side}",
+                             format_func=lambda k: jx_display(k, lang), on_change=_sync_picker)
+        else:
+            st.radio(T[lang]["jx_label"], keys, key="w_jx", label_visibility="collapsed",
+                     format_func=lambda k: jx_display(k, lang), on_change=_sync_picker)
+
+
+def render_composer(lang: str, placeholder: str, pinned: bool = True) -> None:
+    """Message box: pinned to the bottom in a chat, centred on the first screen."""
+    with st.bottom if pinned else st.container():
+        with st.container(horizontal=True, vertical_alignment="center", key="hd_composer"):
+            render_jx_picker(lang)
+            st.chat_input(placeholder, key="chat_box", on_submit=_on_chat_submit)
+        st.markdown(f'<div class="hd-disclaimer">{_html.escape(T[lang]["disclaimer_short"])}</div>',
+                    unsafe_allow_html=True)
+
+
+def render_home(lang: str) -> None:
+    """First screen: a greeting, the message box in the middle, four suggestions."""
+    docs, bodies = corpus_stats()
     rtl = " hd-rtl" if lang == "ar" else ""
-    _, mid, _ = st.columns([1, 8, 1])
+    sub = (_html.escape(T[lang]["corpus_line"].format(docs=docs, bodies=bodies)) + " · "
+           if docs else "") + f"v{config.APP_VERSION}"
+    _, mid, _ = st.columns([1, 5, 1])
     with mid:
-        st.markdown(f'<div class="sidebar-label{rtl}" style="margin-top:1.2rem">'
-                    f'{T[lang]["starter_prompt"]}</div>', unsafe_allow_html=True)
-        cols = st.columns(2)
-        for i, s in enumerate(STARTERS[lang]):
-            with cols[i % 2]:
-                st.button(s, key=f"starter_{lang}_{i}", width="stretch",
-                          on_click=_ask_starter, args=(s,))
+        st.markdown(
+            f'<div class="hd-hero"><div class="hd-hero-logo">📡🩺</div>'
+            f'<div class="hd-hero-title{rtl}" style="text-align:center">'
+            f'{_html.escape(T[lang]["greeting"])}</div>'
+            f'<div class="hd-hero-sub">{sub}</div></div>',
+            unsafe_allow_html=True,
+        )
+        render_composer(lang, T[lang]["chat_placeholder"], pinned=False)
+        with st.container(horizontal=True, gap="small", key="hd_chips_home"):
+            for i, s in enumerate(STARTERS[lang][:4]):
+                st.button(s, key=f"starter_{lang}_{i}", on_click=_ask_starter, args=(s,))
 
 
 def _take_pending(lang: str) -> str | None:
@@ -1178,106 +1147,108 @@ def _take_pending(lang: str) -> str | None:
     return q
 
 
+def _progress_reporter(status, lang: str):
+    """Turn the pipeline's stages into the steps shown while an answer is prepared."""
+    docs, _ = corpus_stats()
+
+    def report(step: str, info: dict) -> None:
+        label = T[lang][f"step_{step}"].format(docs=docs or "", n=info.get("passages", 0))
+        status.update(label=label)
+        status.markdown(f"- {label}")
+    return report
+
+
 # ── Single jurisdiction: a conversation ──────────────────────────────────
 def _run_single(rag: HealdarRAG, q: str, lang: str) -> bool:
     """Ask one question as the next turn of the conversation."""
     record_query()
     jx = st.session_state.last_jx
+    status = st.status(T[lang]["step_start"], expanded=False)
+    t0 = _time.perf_counter()
     try:
-        with st.spinner(T[lang]["loading"]):
-            t0 = _time.perf_counter()
-            result = rag.ask(q, jurisdiction=jx,
-                             history=build_history_context(current_thread()))
-            secs = _time.perf_counter() - t0
+        result = rag.ask(q, jurisdiction=jx, history=build_history_context(current_thread()),
+                         progress=_progress_reporter(status, lang))
     except HealdarError as exc:
+        status.update(label=T[lang]["step_failed"], state="error")
         show_error(exc, lang)
         return False
-    _analytics.log_query(q, lang, "single", jurisdiction=jx,
-                         response_ms=int(secs * 1000), no_context=result.no_context)
-    log_session_query(lang, "single", [jx], secs, not result.no_context, result.coverage)
-    entry = {"question": q, "mode": "single", "lang": lang, "jurisdiction": jx, "result": result,
-             "conv": st.session_state.active_conv}
-    st.session_state.chat_history.append(entry)
+    secs = _time.perf_counter() - t0
+    status.update(label=T[lang]["step_done"].format(s=secs), state="complete")
+    qid = _analytics.log_query(q, lang, "single", jurisdiction=jx,
+                               response_ms=int(secs * 1000), no_context=result.no_context)
+    st.session_state.chat_history.append(
+        {"question": q, "mode": "single", "lang": lang, "jurisdiction": jx, "result": result,
+         "conv": st.session_state.active_conv, "qid": qid, "ts": _time.time()})
     save_session(st.session_state.chat_history)
     return True
 
 
 def render_thread(rag: HealdarRAG, lang: str) -> None:
-    """
-    Every turn stays on the page, the box sits under the latest answer, and a
-    follow-up carries the conversation with it. (Each answer used to replace
-    the last, so nobody could tell that follow-ups were possible.)
-    """
+    """The open chat: every turn on the page, the message box pinned below."""
     thread = current_thread()
-    rtl = " hd-rtl" if lang == "ar" else ""
-    if not thread:
-        question_form(lang, T[lang]["q_placeholder"])
+    pending = _take_pending(lang)
+    if not thread and not pending:
+        render_home(lang)
+        return
 
-    _, mid, _ = st.columns([1, 8, 1])
+    render_composer(lang, T[lang]["followup_placeholder" if thread else "chat_placeholder"])
+    _, mid, _ = st.columns([1, 6, 1])
     with mid:
         for i, entry in enumerate(thread):
             e_lang = entry.get("lang", lang)
-            render_question_bubble(entry["question"], e_lang, understood_as(entry["result"]))
-            render_answer(entry["result"], entry["jurisdiction"], e_lang, card_id=f"t{i}")
+            render_question_bubble(entry["question"], lang, understood_as(entry["result"]))
+            render_answer(entry["result"], entry["jurisdiction"], e_lang, card_id=f"t{i}",
+                          entry=entry)
 
-        pending = _take_pending(lang)
         if pending:
             render_question_bubble(pending, lang)
             if _run_single(rag, pending, lang):
                 st.session_state.scroll_latest = True
                 st.rerun()
+        else:
+            last = thread[-1]["result"]
+            followups = getattr(last, "followups", None) or []
+            if followups and not last.no_context:
+                with st.container(key="hd_followups"):
+                    for j, fu in enumerate(followups):
+                        st.button(fu, key=f"fu_{len(thread)}_{j}", icon=":material/arrow_forward:",
+                                  on_click=_ask_starter, args=(fu,))
 
-        last = thread[-1]["result"] if thread else None
-        followups = getattr(last, "followups", None) or []
-        if followups and not last.no_context:
-            st.markdown(f'<div class="sidebar-label{rtl}" style="margin-top:.9rem">'
-                        f'{T[lang]["suggested"]}</div>', unsafe_allow_html=True)
-            with st.container(key="hd_followups"):
-                for j, fu in enumerate(followups):
-                    st.button(f"↳ {fu}", key=f"fu_{len(thread)}_{j}", width="stretch",
-                              on_click=_ask_starter, args=(fu,))
-
-    if not thread:
-        render_starters(lang)
-        return
-
-    question_form(lang, T[lang]["followup_placeholder"])
-    _, mid, _ = st.columns([1, 8, 1])
-    with mid:
-        st.button(T[lang]["new_conversation"], key="new_conv_bottom", type="secondary",
-                  on_click=_new_conversation)
     if st.session_state.scroll_latest:
         st.session_state.scroll_latest = False
-        _components.html(_SCROLL_JS, height=0)
+        st.html(_SCROLL_JS, unsafe_allow_javascript=True)
 
 
 # ── Comparison: one question, two jurisdictions ─────────────────────────
 def _last_compare_entry() -> dict | None:
-    return next((e for e in reversed(st.session_state.chat_history)
-                 if e.get("mode") == "compare"), None)
+    """The latest comparison in the current chat."""
+    hist = st.session_state.chat_history
+    for idx in range(len(hist) - 1, st.session_state.get("cmp_from", 0) - 1, -1):
+        if hist[idx].get("mode") == "compare":
+            return hist[idx]
+    return None
 
 
 def _run_compare(rag: HealdarRAG, q: str, lang: str) -> bool:
     record_query()
     jx_l, jx_r = st.session_state.last_jx_l, st.session_state.last_jx_r
+    status = st.status(T[lang]["step_compare"], expanded=False)
+    t0 = _time.perf_counter()
     try:
-        with st.spinner(T[lang]["loading"]):
-            t0 = _time.perf_counter()
-            # Both sides run concurrently — sequentially this was up to eight
-            # Groq calls behind one spinner in Arabic.
-            res_l, res_r = rag.ask_many([(q, jx_l), (q, jx_r)])
-            secs = _time.perf_counter() - t0
+        # Both sides run concurrently — sequentially this was up to eight
+        # Groq calls in Arabic.
+        res_l, res_r = rag.ask_many([(q, jx_l), (q, jx_r)])
     except HealdarError as exc:
+        status.update(label=T[lang]["step_failed"], state="error")
         show_error(exc, lang)
         return False
+    secs = _time.perf_counter() - t0
+    status.update(label=T[lang]["step_done"].format(s=secs), state="complete")
     _analytics.log_query(q, lang, "compare", jx_left=jx_l, jx_right=jx_r,
                          response_ms=int(secs * 1000),
                          no_context=res_l.no_context and res_r.no_context)
-    log_session_query(lang, "compare", [jx_l, jx_r], secs,
-                      not (res_l.no_context and res_r.no_context),
-                      "partial" if "partial" in (res_l.coverage, res_r.coverage) else "full")
     st.session_state.chat_history.append(
-        {"question": q, "mode": "compare", "lang": lang,
+        {"question": q, "mode": "compare", "lang": lang, "ts": _time.time(),
          "jx_l": jx_l, "jx_r": jx_r, "result_l": res_l, "result_r": res_r})
     save_session(st.session_state.chat_history)
     return True
@@ -1293,22 +1264,23 @@ def _requery_compare(rag: HealdarRAG, lang: str) -> None:
     if not changed:
         return
     record_query()
+    status = st.status(T[lang]["step_compare"], expanded=False)
     try:
-        with st.spinner(T[lang]["loading"]):
-            t0 = _time.perf_counter()
-            answers = rag.ask_many([(last["question"], jx) for _, jx in changed])
-            secs = _time.perf_counter() - t0
+        answers = rag.ask_many([(last["question"], jx) for _, jx in changed])
     except HealdarError as exc:
+        status.update(label=T[lang]["step_failed"], state="error")
         show_error(exc, lang)
         return
-    log_session_query(lang, "compare", [jx_l, jx_r], secs, True, "full")
+    status.update(label=T[lang]["step_done"].format(s=0), state="complete")
     for (side, jx), answer in zip(changed, answers, strict=True):
         last[f"result_{side}"], last[f"jx_{side}"] = answer, jx
 
 
 def render_compare_entry(entry: dict, lang: str) -> None:
     e_lang = entry.get("lang", lang)
-    render_question_bubble(entry["question"], e_lang)
+    _, mid, _ = st.columns([1, 6, 1])
+    with mid:
+        render_question_bubble(entry["question"], lang)
     col_l, col_r = st.columns(2, gap="large")
     with col_l:
         render_answer(entry["result_l"], entry["jx_l"], e_lang, card_id="left")
@@ -1317,32 +1289,41 @@ def render_compare_entry(entry: dict, lang: str) -> None:
 
 
 def render_compare(rag: HealdarRAG, lang: str) -> None:
-    question_form(lang, T[lang]["q_placeholder"])
     pending = _take_pending(lang)
-    if pending:
-        if _run_compare(rag, pending, lang):
-            st.rerun()
-    else:
+    if not pending:
         _requery_compare(rag, lang)
     last = _last_compare_entry()
-    if last is None:
-        render_starters(lang)
-    else:
+    if last is None and not pending:
+        render_home(lang)
+        return
+    render_composer(lang, T[lang]["chat_placeholder"])
+    if last is not None:
         render_compare_entry(last, lang)
+    if pending:
+        _, mid, _ = st.columns([1, 6, 1])
+        with mid:
+            render_question_bubble(pending, lang)
+        if _run_compare(rag, pending, lang):
+            st.session_state.scroll_latest = True
+            st.rerun()
+    if st.session_state.scroll_latest:
+        st.session_state.scroll_latest = False
+        st.html(_SCROLL_JS, unsafe_allow_javascript=True)
 
 
 def render_history_entry(entry: dict, lang: str) -> None:
-    """A past question opened from the sidebar, with a way back."""
-    _, mid, _ = st.columns([1, 8, 1])
+    """A past comparison opened from the sidebar, with a way back."""
+    render_composer(lang, T[lang]["chat_placeholder"])
+    _, mid, _ = st.columns([1, 6, 1])
     with mid:
         st.button(T[lang]["back_to_thread"], type="tertiary", on_click=_back_to_thread)
-    e_lang = entry.get("lang", lang)
     if entry.get("mode") != "single":
         render_compare_entry(entry, lang)
         return
-    _, mid, _ = st.columns([1, 8, 1])
+    e_lang = entry.get("lang", lang)
+    _, mid, _ = st.columns([1, 6, 1])
     with mid:
-        render_question_bubble(entry["question"], e_lang, understood_as(entry["result"]))
+        render_question_bubble(entry["question"], lang, understood_as(entry["result"]))
         render_answer(entry["result"], entry["jurisdiction"], e_lang, card_id="hist")
 
 
@@ -1362,18 +1343,8 @@ def main() -> None:
     inject_css()
     _analytics.init_db()
 
-    lang, compare = render_sidebar(st.session_state.lang)
-
-    # ── Header ───────────────────────────────────────────────────────────
-    docs, bodies = corpus_stats()
-    corpus = (f'<div class="hd-corpus">{_html.escape(T[lang]["corpus_line"].format(docs=docs, bodies=bodies))}'
-              f' · v{config.APP_VERSION}</div>' if docs else "")
-    st.markdown(
-        f'<div class="hd-header"><div class="hd-logo">📡🩺</div>'
-        f'<div class="hd-title">Healdar</div>'
-        f'<div class="hd-tagline">{T[lang]["tagline"]}</div>{corpus}</div>',
-        unsafe_allow_html=True,
-    )
+    lang = st.session_state.lang
+    render_sidebar(lang)
 
     # A missing API key, a retired model or a corrupt index used to surface as
     # a raw Python traceback. Show a readable card instead.
@@ -1388,7 +1359,7 @@ def main() -> None:
     sel = st.session_state.selected_hist_idx
     if sel is not None and 0 <= sel < len(hist):
         render_history_entry(hist[sel], lang)
-    elif compare:
+    elif st.session_state.compare:
         render_compare(rag, lang)
     else:
         render_thread(rag, lang)

@@ -13,7 +13,7 @@ license: apache-2.0
 
 # 📡🩺 Healdar — Health AI Regulatory Navigator
 
-**Version 2.2.0 · released 9 December 2026**
+**Version 2.3.0 · released 9 December 2026**
 
 **Live at [healdar.sunoqrot.com](https://healdar.sunoqrot.com)**
 
@@ -47,16 +47,16 @@ properties matter more than fluency here:
 | **Arabic sources** | The UAE PDPL is indexed in its official Arabic text and is found from English questions, via multilingual embeddings |
 | **7 jurisdiction views** | 🇸🇦 Saudi Arabia · 🇦🇪 UAE · 🇶🇦 Qatar · 🇪🇺 EU · 🇺🇸 US · 🌐 International (WHO, IMDRF) · 🌍 All |
 | **Reasons through your case** | Describe a product and ask how the rules apply — which class, which pathway. Healdar searches for the rules that decide it, applies them step by step, cites the page behind each step, and states its assumptions |
-| **Follow-up conversation** | Answers stack as a conversation. Ask "why not Class IIa?" or "how would SFDA see it?" and Healdar reads it in context — showing what it understood — builds on the pages the last answer cited, and suggests next questions. **New conversation** starts fresh; earlier conversations stay in the sidebar, ready to pick up where you left off |
+| **Chat interface** | A familiar chat layout: your message on the right, the answer below it, the message box pinned to the bottom with the jurisdiction picker beside it. Progress steps show what Healdar is doing while it works |
+| **Follow-up conversation** | Answers stack as a conversation. Ask "why not Class IIa?" or "how would SFDA see it?" and Healdar reads it in context — showing what it understood — builds on the pages the last answer cited, and suggests next questions. **New chat** starts fresh; earlier chats stay in the sidebar under Today and Earlier |
 | **Hybrid retrieval** | Dense embeddings **+** BM25, fused with Reciprocal Rank Fusion — so "Article 120" and "MDS-G010" are found by exact token, not just by meaning |
 | **Balanced "all" mode** | Passages are capped per jurisdiction, so the EU (44% of the corpus) cannot crowd out the Gulf regulators |
-| **Comparison mode** | Two jurisdictions side by side, queried in parallel |
+| **Comparison mode** | Two jurisdictions side by side, queried in parallel. Choose "Compare two" in the jurisdiction picker |
 | **Readable answers** | Lists, emphasis and tables are rendered properly — no stray `**` or `|` — in the app and in both exports |
-| **Relevance shown** | Every reference shows how well it matched; click it to read the passage |
-| **Export** | PDF and Word, with the same citation numbers as the answer. Arabic answers export in Arabic, right to left |
-| **Your session** | A private summary of *your own* questions this session — nothing is shown to other visitors |
+| **Relevance shown** | Each answer's sources sit behind a "6 sources" chip; every reference shows how well it matched, and clicking it opens the passage |
+| **Export and feedback** | Copy, PDF and Word under every answer, with the same citation numbers as the answer (Arabic answers export in Arabic, right to left), and 👍/👎 to rate it |
 | **Light & dark** | Follows your system setting; switch any time from the ⋮ menu (top right): System, Light or Dark |
-| **Version shown** | The sidebar shows the running version and its release date |
+| **Version shown** | The sidebar footer shows the running version; Settings & about shows its release date |
 
 ---
 

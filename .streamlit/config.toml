@@ -17,30 +17,43 @@ font = "sans serif"
 baseRadius = "medium"
 buttonRadius = "medium"
 showSidebarBorder = true
+# Charts (the stats page) in the palette: ochre, sage, rust, green-slate.
+chartCategoricalColors = ["#C08A55", "#5F7D76", "#9A5B34", "#384A48", "#8FA9A2"]
 
+# Palette: charcoal #232F3A, green-slate #384A48, sage #5F7D76, ochre #C08A55,
+# rust #9A5B34. Buttons use rust in both modes: white text on ochre would be
+# too faint (2.6:1), on rust it reads (5.2:1). Ochre is the highlight colour
+# on the dark background.
 [theme.light]
-primaryColor = "#3B5BDB"
-backgroundColor = "#F7F8FC"
-secondaryBackgroundColor = "#EDF0F7"
-textColor = "#1B2437"
-linkColor = "#3B5BDB"
-borderColor = "#D6DCE8"
+primaryColor = "#9A5B34"
+backgroundColor = "#F7F3EC"
+secondaryBackgroundColor = "#EDE5D9"
+textColor = "#232F3A"
+linkColor = "#8A4F2B"
+borderColor = "#D8CDBD"
+greenColor = "#5F7D76"
+orangeColor = "#C08A55"
 
 [theme.light.sidebar]
-backgroundColor = "#EFF2F8"
-secondaryBackgroundColor = "#FFFFFF"
+backgroundColor = "#E5ECE9"
+secondaryBackgroundColor = "#F4F7F6"
+borderColor = "#CBD8D3"
 
 [theme.dark]
-primaryColor = "#7B93FF"
-backgroundColor = "#0E1117"
-secondaryBackgroundColor = "#1A2030"
-textColor = "#E3E7F0"
-linkColor = "#8FA4FF"
-borderColor = "#2A3145"
+primaryColor = "#9A5B34"
+backgroundColor = "#232F3A"
+secondaryBackgroundColor = "#2E3C46"
+textColor = "#ECE6DC"
+linkColor = "#C08A55"
+borderColor = "#3E504F"
+greenColor = "#7FA097"
+orangeColor = "#C08A55"
 
 [theme.dark.sidebar]
-backgroundColor = "#131826"
-secondaryBackgroundColor = "#1A2030"
+# Deeper than the page (#232F3A), with a little of the green-slate in it.
+backgroundColor = "#1A2427"
+secondaryBackgroundColor = "#253236"
+borderColor = "#33443F"
 
 [client]
 # Hide developer-only toolbar entries (e.g. "Deploy") from visitors, but keep
