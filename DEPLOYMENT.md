@@ -172,6 +172,14 @@ a websocket whose origin doesn't match the host serving it. If the Space is ever
 update `ORIGIN_HOST` in `src/index.js` and redeploy. Workers' free plan allows 100,000
 requests a day. A Streamlit session uses one websocket plus a few dozen asset requests.
 
+The Worker also handles search engines and link previews. Files in
+`deploy/cloudflare-worker/public/` (the About page, `robots.txt`, `sitemap.xml`,
+`og-image.png` and the icons) are served by Cloudflare directly. On the app page itself
+the Worker replaces Streamlit's `<title>Streamlit</title>` and adds the description, share
+card tags and structured data; edit `TITLE` and `DESCRIPTION` in `src/index.js` to change
+them. After changing the corpus size or coverage, update those, the About page and the
+`lastmod` dates in the sitemap, then `npx wrangler deploy`.
+
 ---
 
 ## Option 3 — Streamlit Cloud

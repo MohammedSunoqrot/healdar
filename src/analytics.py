@@ -161,6 +161,7 @@ def log_query(
     jx_right:     str | None = None,
     response_ms:  int | None = None,
     no_context:   bool = False,
+    attachment:   str | None = None,
 ) -> str:
     """
     Record one query and return its id, for attaching a rating later.
@@ -177,6 +178,7 @@ def log_query(
         "jx_right":     jx_right,
         "response_ms":  response_ms,
         "no_context":   int(no_context),
+        "attachment":   attachment,   # file type only, e.g. "pdf"
     }
     try:
         with _connect() as conn:

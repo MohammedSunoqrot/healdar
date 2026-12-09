@@ -177,6 +177,12 @@ class Retriever:
         self._bm25_jx: list[str] = []
         self._bm25_ready = False
 
+    def embed(self, texts):
+        """Vectors for arbitrary texts, with the index's own embedding model."""
+        if self._ef is None:
+            raise RuntimeError("no embedding function")
+        return self._ef(list(texts))
+
     # -- lexical index ----------------------------------------------------
 
     def _ensure_bm25(self) -> None:

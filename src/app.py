@@ -38,6 +38,7 @@ if config.DEV_MODE and "rag_pipeline" in sys.modules:
     importlib.reload(sys.modules["rag_pipeline"])
 
 import analytics as _analytics
+import attachments
 import export as _export
 import formatting
 import stats_page
@@ -113,7 +114,9 @@ T = {
             "Healdar answers questions about health-AI regulation using only official "
             "documents from Gulf, European, US and international regulators. Every claim "
             "is cited to a document and page; when the documents don't cover a question, "
-            "Healdar says so instead of guessing."
+            "Healdar says so instead of guessing. You can attach a PDF, Word or text "
+            "file, or an image with English text, describing your product; it is used "
+            "only to answer that chat and is not stored."
         ),
         "theme_hint":     "Light or dark mode follows your system. Switch any time from the ⋮ menu at the top right (System, Light or Dark).",
         "loading_index":  "Loading the regulatory index…",
@@ -165,6 +168,14 @@ T = {
         "step_compare":   "Searching both jurisdictions…",
         "step_done":      "Answered in {s:.0f} s",
         "step_failed":    "Something went wrong",
+        "step_attach":    "Reading {name}…",
+        "file_only_q":    "How do the regulations apply to the attached document?",
+        "step_image":     "Reading the image (about 15 seconds)…",
+        "attach_arabic_image": "Healdar cannot read Arabic text in images yet. Please attach \"{name}\" as a PDF, Word or text file instead.",
+        "attach_unsupported": "Healdar can read PDF, Word (.docx) and text files, and PNG, JPG or WebP images. \"{name}\" is not one of those.",
+        "attach_unreadable": "\"{name}\" could not be opened. It may be damaged or password-protected.",
+        "attach_empty":   "No text could be read from \"{name}\". If it is a scan, try a PDF with selectable text.",
+        "attach_truncated": "Only the first part of \"{name}\" was read, because it is very long.",
     },
     "ar": {
         "jx_label":       "الجهة التنظيمية",
@@ -174,7 +185,9 @@ T = {
         "about_body":     (
             "يجيب هيلدار عن أسئلة تنظيم الذكاء الاصطناعي الصحي اعتماداً على الوثائق الرسمية "
             "فقط من الجهات التنظيمية الخليجية والأوروبية والأمريكية والدولية. كل معلومة موثّقة "
-            "بالوثيقة ورقم الصفحة، وعندما لا تغطي الوثائق السؤال يوضّح ذلك بدلاً من التخمين."
+            "بالوثيقة ورقم الصفحة، وعندما لا تغطي الوثائق السؤال يوضّح ذلك بدلاً من التخمين. "
+            "يمكنك إرفاق ملف PDF أو Word أو ملف نصي، أو صورة بنص إنجليزي، يصف منتجك، ويُستخدم للإجابة في تلك "
+            "المحادثة فقط ولا يُحفظ."
         ),
         "theme_hint":     "يتبع الوضع الفاتح أو الداكن إعدادات جهازك، ويمكنك تغييره في أي وقت من قائمة ⋮ أعلى الصفحة (System / Light / Dark).",
         "loading_index":  "جارٍ تحميل فهرس الوثائق…",
@@ -226,6 +239,14 @@ T = {
         "step_compare":   "جارٍ البحث في الجهتين…",
         "step_done":      "أُجيب خلال {s:.0f} ث",
         "step_failed":    "حدث خطأ",
+        "step_attach":    "جارٍ قراءة {name}…",
+        "file_only_q":    "كيف تنطبق اللوائح على المستند المرفق؟",
+        "step_image":     "جارٍ قراءة الصورة (نحو 15 ثانية)…",
+        "attach_arabic_image": "لا يستطيع هيلدار قراءة النص العربي في الصور بعد. يُرجى إرفاق \"{name}\" كملف PDF أو Word أو ملف نصي بدلاً من ذلك.",
+        "attach_unsupported": "يستطيع هيلدار قراءة ملفات PDF وWord (.docx) والملفات النصية، وصور PNG وJPG وWebP. \"{name}\" ليس منها.",
+        "attach_unreadable": "تعذّر فتح \"{name}\". قد يكون الملف تالفاً أو محمياً بكلمة مرور.",
+        "attach_empty":   "تعذّرت قراءة أي نص من \"{name}\". إن كان مستنداً ممسوحاً ضوئياً، فجرّب ملف PDF بنص قابل للتحديد.",
+        "attach_truncated": "قُرئ الجزء الأول فقط من \"{name}\" لأنه طويل جداً.",
     },
 }
 
@@ -282,7 +303,11 @@ _CSS = """
 
 /* First screen */
 .hd-hero { text-align:center; margin:11vh 0 1.6rem; }
-.hd-hero-logo { font-size:2.4rem; line-height:1; }
+.hd-hero-logo { line-height:0; }
+/* Logo: see _logo_css(). Falls back to the plain name if the artwork is missing. */
+.hd-logo { display:inline-block; position:relative; aspect-ratio:532/160; vertical-align:middle; }
+.hd-logo-art, .hd-logo-art > span { position:absolute; inset:0; }
+.hd-logo-text { display:none; font-weight:800; font-size:1.3rem; }
 .hd-hero-title { font-size:1.75rem; font-weight:700; letter-spacing:-.3px; margin:.75rem 0 .4rem; }
 .hd-hero-sub { font-size:.82rem; opacity:.6; }
 .st-key-hd_chips_home { flex-wrap:wrap; justify-content:center; margin-top:.8rem; }
@@ -297,6 +322,9 @@ _CSS = """
 .hd-user-bubble { max-width:80%; padding:.65rem 1.05rem; border-radius:20px;
   background:color-mix(in srgb, var(--hd-sage) 24%, transparent);
   font-size:.98rem; line-height:1.55; white-space:pre-wrap; overflow-wrap:anywhere; }
+.hd-file { font-size:.8rem; margin-bottom:.35rem; padding:.3rem .75rem; border-radius:10px;
+  border:1px solid color-mix(in srgb, var(--hd-sage) 45%, transparent); max-width:80%;
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .hd-understood { max-width:80%; margin-top:.35rem; font-size:.76rem; opacity:.6; }
 
 /* Healdar's answer: plain text on the page, no card */
@@ -367,7 +395,7 @@ details.ref[open] .ref-toggle::after { content:"▴"; }
 [class*="st-key-hd_actions"] button:hover { opacity:1; }
 
 /* Sidebar */
-.hd-brand { font-weight:800; font-size:1.25rem; margin:-.6rem 0 .9rem; }
+.hd-brand { margin:-.7rem 0 1rem; line-height:0; }
 .sidebar-label { font-size:.68rem; font-weight:700; letter-spacing:1px; text-transform:uppercase;
   opacity:.58; margin:1rem 0 .2rem; }
 .st-key-hd_history { gap:.1rem; }
@@ -407,8 +435,53 @@ def _flag_css() -> str:
             "unicode-range:U+1F1E6-1F1FF;}</style>")
 
 
+LOGO_DIR = SCRIPT_DIR / "assets" / "logo"
+FAVICON = LOGO_DIR / "healdar-icon.png"
+
+
+def _png_data_uri(path: Path) -> str:
+    """A PNG as a data URI, or "" if it is missing or a Git LFS pointer."""
+    try:
+        data = path.read_bytes()
+    except OSError:
+        return ""
+    if not data.startswith(b"\x89PNG"):
+        return ""
+    return "data:image/png;base64," + base64.b64encode(data).decode()
+
+
+@st.cache_resource
+def _logo_css() -> str:
+    """
+    The logo in two layers. The lettering is a mask filled with the page's
+    text colour, so it is dark on the light theme and light on the dark one
+    with no need to know which theme is showing (Streamlit's own reading of
+    it can be wrong on first load, which would put white text on white). The
+    teal arcs are drawn as they are.
+    """
+    word = _png_data_uri(LOGO_DIR / "healdar-wordmark-mask.png")
+    arcs = _png_data_uri(LOGO_DIR / "healdar-arcs.png")
+    if not (word and arcs):
+        return "<style>.hd-logo-art{display:none}.hd-logo-text{display:inline}</style>"
+    return (
+        "<style>"
+        f".hd-logo-word{{background:currentColor;-webkit-mask:url({word}) center/100% 100% no-repeat;"
+        f"mask:url({word}) center/100% 100% no-repeat;}}"
+        f".hd-logo-arcs{{background:url({arcs}) center/100% 100% no-repeat;}}"
+        "</style>"
+    )
+
+
+def logo_html(height: int) -> str:
+    """The Healdar logo, ``height`` pixels tall, in whichever theme is active."""
+    return (f'<span class="hd-logo" role="img" aria-label="Healdar" style="height:{height}px">'
+            f'<span class="hd-logo-art"><span class="hd-logo-word"></span>'
+            f'<span class="hd-logo-arcs"></span></span>'
+            f'<span class="hd-logo-text">Healdar</span></span>')
+
+
 def inject_css() -> None:
-    st.markdown(_CSS + _flag_css(), unsafe_allow_html=True)
+    st.markdown(_CSS + _flag_css() + _logo_css(), unsafe_allow_html=True)
 
 
 # ---------------------------------------------------------------------------
@@ -445,6 +518,11 @@ def jx_color(jurisdiction: str) -> str:
 def jx_display(jx_key: str, lang: str) -> str:
     j = JURISDICTIONS[jx_key]
     return f'{j["flag"]} {j[lang]}'
+
+
+def jx_label(value, lang: str) -> str:
+    """Picker label for a code; any other value is shown as it is, never raised on."""
+    return jx_display(value, lang) if value in JURISDICTIONS else str(value)
 
 
 def jx_short(jx_key: str, lang: str) -> str:
@@ -643,14 +721,17 @@ def understood_as(result: RAGAnswer) -> str:
     return searched if searched and searched.lower() != asked.lower() else ""
 
 
-def render_question_bubble(question: str, lang: str, understood: str = "") -> None:
+def render_question_bubble(question: str, lang: str, understood: str = "",
+                           attachment: str = "") -> None:
     """Your message, on the right (on the left in the Arabic interface)."""
     side = ' dir="rtl"' if lang == "ar" else ""
+    file_chip = (f'<div class="hd-file">📎 <span dir="auto">{_html.escape(attachment)}</span></div>'
+                 if attachment else "")
     text_dir = "rtl" if formatting.is_rtl_text(question) else "ltr"
     # A rewritten follow-up is shown, so the reader can see what was searched.
     extra = (f'<div class="hd-understood">{_html.escape(T[lang]["understood_as"])}: '
              f'<span dir="ltr">{_html.escape(understood)}</span></div>' if understood else "")
-    st.markdown(f'<div class="hd-user"{side}><div class="hd-user-bubble" dir="{text_dir}">'
+    st.markdown(f'<div class="hd-user"{side}>{file_chip}<div class="hd-user-bubble" dir="{text_dir}">'
                 f'{_html.escape(question)}</div>{extra}</div>', unsafe_allow_html=True)
 
 
@@ -895,6 +976,7 @@ def init_state() -> None:
 
     defaults: dict = {
         "lang": "en", "compare": False, "pending_q": None, "cmp_from": 0,
+        "pending_attach": None, "conv_attach": {}, "cmp_attach": None, "attach_notice": None,
         "scroll_latest": False, "active_conv": 1, "conv_seq": 1,
         "last_jx": "all", "last_result": None,
         "last_jx_l": "sfda", "last_jx_r": "eu",
@@ -914,11 +996,33 @@ def _ask_starter(question: str) -> None:
 
 
 def _on_chat_submit() -> None:
-    """Queue the typed question; the page then runs it."""
-    q = (st.session_state.get("chat_box") or "").strip()
-    if q:
-        st.session_state.pending_q = q
-        st.session_state.selected_hist_idx = None
+    """Queue the typed question, and read any attached document, for the page to run."""
+    ss = st.session_state
+    value = ss.get("chat_box")
+    if not value:
+        return
+    q = (value.text or "").strip()
+    files = list(value.files or [])
+    attachment = None
+    if files:
+        upload = files[0]
+        if attachments.is_image(upload.name) and config.VISION_ENABLED:
+            ss.pending_q = q or T[ss.lang]["file_only_q"]
+            ss.pending_attach = attachments.PendingFile(upload.name, upload.getvalue())
+            ss.selected_hist_idx = None
+            return
+        try:
+            attachment = attachments.read(upload.name, upload.getvalue())
+        except attachments.AttachmentError as err:
+            ss.attach_notice = ("error", f"attach_{err.code}", err.name)
+            return   # nothing is asked: the visitor can attach another file
+        if attachment.truncated:
+            ss.attach_notice = ("info", "attach_truncated", attachment.name)
+    if not (q or attachment):
+        return
+    ss.pending_q = q or T[ss.lang]["file_only_q"]
+    ss.pending_attach = attachment
+    ss.selected_hist_idx = None
 
 
 def _new_conversation() -> None:
@@ -928,6 +1032,7 @@ def _new_conversation() -> None:
     st.session_state.selected_hist_idx = None
     # A comparison made before this point belongs to the previous chat.
     st.session_state.cmp_from = len(st.session_state.chat_history)
+    st.session_state.cmp_attach = None
 
 
 def _back_to_thread() -> None:
@@ -946,10 +1051,11 @@ def _open_conversation(conv: int) -> None:
     ss = st.session_state
     ss.active_conv = conv
     ss.selected_hist_idx = None
-    ss.compare, ss.w_mode = False, "single"
+    ss.compare = False
     turns = current_thread()
     if turns:   # carry on in the jurisdiction that conversation used
-        ss.last_jx = ss.w_jx = turns[-1].get("jurisdiction", ss.last_jx)
+        ss.last_jx = turns[-1].get("jurisdiction", ss.last_jx)
+    _forget_picker()
     ss.scroll_latest = True
 
 
@@ -962,25 +1068,73 @@ def _clear_history() -> None:
                 "used_jx", "used_jx_l", "used_jx_r", "selected_hist_idx"):
         st.session_state[key] = None
     st.session_state.chat_history = []
+    st.session_state.conv_attach = {}
     _new_conversation()
     save_session([])
 
 
-def _sync_picker() -> None:
+_PICKER_WIDGETS = ("w_mode", "w_jx", "w_jx_l", "w_jx_r")
+
+
+def picker_key(widget: str, lang: str) -> str:
+    """
+    One set of picker widgets per language. Switching language changes how
+    the options are labelled, and the browser then sent back the old English
+    label ("🇸🇦 Saudi Arabia · SFDA, SDAIA, NHIC") instead of the code
+    ("sfda"), which broke every question in Arabic mode. A fresh widget per
+    language is seeded from the saved choice instead.
+    """
+    return f"{widget}_{lang}"
+
+
+def _forget_picker() -> None:
+    """Drop the picker widgets, so they are drawn again from the saved choice."""
+    for widget in _PICKER_WIDGETS:
+        for lang in ("en", "ar"):
+            st.session_state.pop(picker_key(widget, lang), None)
+
+
+def jx_from_widget(value, allowed: list[str], fallback: str) -> str:
+    """
+    A jurisdiction code from a picker value. Accepts the code, or its label in
+    either language; anything else keeps the last good choice.
+    """
+    if value in allowed:
+        return value
+    for key in allowed:
+        if value in {jx_display(key, "en"), jx_display(key, "ar"),
+                     jx_short(key, "en"), jx_short(key, "ar")}:
+            return key
+    return fallback
+
+
+def mode_from_widget(value, fallback: bool) -> bool:
+    """True for comparison mode, from the mode picker's code or label."""
+    if value in ("compare", T["en"]["mode_compare"], T["ar"]["mode_compare"]):
+        return True
+    if value in ("single", T["en"]["mode_single"], T["ar"]["mode_single"]):
+        return False
+    return fallback
+
+
+def _sync_picker(lang: str) -> None:
     """
     Copy the jurisdiction picker into the app's own state. As a callback it
     runs before the page is drawn, so the view always matches the choice.
     """
     ss = st.session_state
-    ss.compare = ss.get("w_mode") == "compare"
-    ss.last_jx = ss.get("w_jx", ss.last_jx)
-    ss.last_jx_l = ss.get("w_jx_l", ss.last_jx_l)
-    ss.last_jx_r = ss.get("w_jx_r", ss.last_jx_r)
+    keys = list(JURISDICTIONS)
+    cmp_keys = [k for k in keys if k != "all"]
+    ss.compare = mode_from_widget(ss.get(picker_key("w_mode", lang)), ss.compare)
+    ss.last_jx = jx_from_widget(ss.get(picker_key("w_jx", lang)), keys, ss.last_jx)
+    ss.last_jx_l = jx_from_widget(ss.get(picker_key("w_jx_l", lang)), cmp_keys, ss.last_jx_l)
+    ss.last_jx_r = jx_from_widget(ss.get(picker_key("w_jx_r", lang)), cmp_keys, ss.last_jx_r)
     ss.selected_hist_idx = None
 
 
 def _set_language() -> None:
     st.session_state.lang = "ar" if st.session_state.w_lang == "العربية" else "en"
+    _forget_picker()
 
 
 # ---------------------------------------------------------------------------
@@ -1000,7 +1154,7 @@ def _history_groups(items: list[dict]) -> dict[str, list[dict]]:
 def render_sidebar(lang: str) -> None:
     ss = st.session_state
     with st.sidebar:
-        st.markdown('<div class="hd-brand">📡🩺 Healdar</div>', unsafe_allow_html=True)
+        st.markdown(f'<div class="hd-brand">{logo_html(30)}</div>', unsafe_allow_html=True)
         st.button(T[lang]["new_chat"], key="new_chat", icon=":material/edit_square:",
                   width="stretch", on_click=_new_conversation)
 
@@ -1081,29 +1235,46 @@ def picker_label(lang: str) -> str:
     return f'{JURISDICTIONS[ss.last_jx]["flag"]} {jx_short(ss.last_jx, lang)}'
 
 
+def _repair_choices() -> None:
+    """The saved choices are always valid codes, whatever happened before."""
+    ss = st.session_state
+    keys = list(JURISDICTIONS)
+    cmp_keys = [k for k in keys if k != "all"]
+    ss.last_jx = jx_from_widget(ss.last_jx, keys, "all")
+    ss.last_jx_l = jx_from_widget(ss.last_jx_l, cmp_keys, "sfda")
+    ss.last_jx_r = jx_from_widget(ss.last_jx_r, cmp_keys, "eu")
+
+
 def render_jx_picker(lang: str) -> None:
     ss = st.session_state
     keys = list(JURISDICTIONS)
     cmp_keys = [k for k in keys if k != "all"]
-    # Widget state is dropped while a widget is hidden, so reseed each one
-    # from the app's own copy before drawing it.
-    for widget, value in (("w_mode", "compare" if ss.compare else "single"),
-                          ("w_jx", ss.last_jx), ("w_jx_l", ss.last_jx_l), ("w_jx_r", ss.last_jx_r)):
-        if widget not in ss:
-            ss[widget] = value
+    _repair_choices()
+    # Each widget is (re)seeded from the saved choice: its state is dropped
+    # while it is hidden, and a value that is not a valid code is replaced.
+    seeds = {"w_mode": ("compare" if ss.compare else "single", ["single", "compare"]),
+             "w_jx": (ss.last_jx, keys), "w_jx_l": (ss.last_jx_l, cmp_keys),
+             "w_jx_r": (ss.last_jx_r, cmp_keys)}
+    for widget, (value, allowed) in seeds.items():
+        key = picker_key(widget, lang)
+        if ss.get(key) not in allowed:
+            ss[key] = value
     with st.popover(picker_label(lang), help=T[lang]["jx_label"]):
         st.segmented_control(
-            T[lang]["jx_label"], ["single", "compare"], key="w_mode", required=True,
+            T[lang]["jx_label"], ["single", "compare"], key=picker_key("w_mode", lang),
+            required=True, label_visibility="collapsed",
             format_func=lambda m: T[lang]["mode_single" if m == "single" else "mode_compare"],
-            label_visibility="collapsed", on_change=_sync_picker,
+            on_change=_sync_picker, args=(lang,),
         )
-        if ss.w_mode == "compare":
+        if ss[picker_key("w_mode", lang)] == "compare":
             for side, label in (("l", "compare_left"), ("r", "compare_right")):
-                st.selectbox(T[lang][label], cmp_keys, key=f"w_jx_{side}",
-                             format_func=lambda k: jx_display(k, lang), on_change=_sync_picker)
+                st.selectbox(T[lang][label], cmp_keys, key=picker_key(f"w_jx_{side}", lang),
+                             format_func=lambda k: jx_label(k, lang),
+                             on_change=_sync_picker, args=(lang,))
         else:
-            st.radio(T[lang]["jx_label"], keys, key="w_jx", label_visibility="collapsed",
-                     format_func=lambda k: jx_display(k, lang), on_change=_sync_picker)
+            st.radio(T[lang]["jx_label"], keys, key=picker_key("w_jx", lang),
+                     label_visibility="collapsed", format_func=lambda k: jx_label(k, lang),
+                     on_change=_sync_picker, args=(lang,))
 
 
 def render_composer(lang: str, placeholder: str, pinned: bool = True) -> None:
@@ -1111,7 +1282,9 @@ def render_composer(lang: str, placeholder: str, pinned: bool = True) -> None:
     with st.bottom if pinned else st.container():
         with st.container(horizontal=True, vertical_alignment="center", key="hd_composer"):
             render_jx_picker(lang)
-            st.chat_input(placeholder, key="chat_box", on_submit=_on_chat_submit)
+            st.chat_input(placeholder, key="chat_box", on_submit=_on_chat_submit,
+                          accept_file=True, file_type=list(attachments.FILE_TYPES),
+                          max_upload_size=attachments.MAX_UPLOAD_MB)
         st.markdown(f'<div class="hd-disclaimer">{_html.escape(T[lang]["disclaimer_short"])}</div>',
                     unsafe_allow_html=True)
 
@@ -1125,7 +1298,7 @@ def render_home(lang: str) -> None:
     _, mid, _ = st.columns([1, 5, 1])
     with mid:
         st.markdown(
-            f'<div class="hd-hero"><div class="hd-hero-logo">📡🩺</div>'
+            f'<div class="hd-hero"><div class="hd-hero-logo">{logo_html(64)}</div>'
             f'<div class="hd-hero-title{rtl}" style="text-align:center">'
             f'{_html.escape(T[lang]["greeting"])}</div>'
             f'<div class="hd-hero-sub">{sub}</div></div>',
@@ -1139,12 +1312,25 @@ def render_home(lang: str) -> None:
 
 def _take_pending(lang: str) -> str | None:
     """The queued question, if any -- unless this session is over its limit."""
+    notice = st.session_state.attach_notice
+    if notice:
+        st.session_state.attach_notice = None
+        kind, key, name = notice
+        (st.warning if kind == "error" else st.info)(T[lang][key].format(name=name))
     q = st.session_state.pending_q
     st.session_state.pending_q = None
     if q and throttle_exceeded():
         st.warning(T[lang]["throttled"])
+        st.session_state.pending_attach = None
         return None
     return q
+
+
+def _take_attachment() -> attachments.Attachment | None:
+    """The document sent with the queued question, if any."""
+    att = st.session_state.pending_attach
+    st.session_state.pending_attach = None
+    return att
 
 
 def _progress_reporter(status, lang: str):
@@ -1152,22 +1338,64 @@ def _progress_reporter(status, lang: str):
     docs, _ = corpus_stats()
 
     def report(step: str, info: dict) -> None:
-        label = T[lang][f"step_{step}"].format(docs=docs or "", n=info.get("passages", 0))
+        label = T[lang][f"step_{step}"].format(docs=docs or "", n=info.get("passages", 0),
+                                                name=info.get("name", ""))
         status.update(label=label)
         status.markdown(f"- {label}")
     return report
 
 
+def _resolve_upload(upload, status, lang: str) -> tuple[bool, attachments.Attachment | None]:
+    """
+    Read an image attached to this question, showing it as a progress step.
+    Documents were read when the message was sent and pass straight through.
+    """
+    if not isinstance(upload, attachments.PendingFile):
+        return True, upload
+    label = T[lang]["step_image"]
+    status.update(label=label)
+    status.markdown(f"- {label}")
+    try:
+        return True, attachments.read(upload.name, upload.data)
+    except attachments.AttachmentError as err:
+        status.update(label=T[lang]["step_failed"], state="error")
+        st.warning(T[lang][f"attach_{err.code}"].format(name=err.name))
+        return False, None
+
+
+@st.cache_resource(show_spinner=False)
+def _warm_vision() -> bool:
+    """Start loading the image reader once per server, in the background."""
+    if config.VISION_ENABLED:
+        import vision
+        vision.warm_up()
+    return True
+
+
+def _file_kind(attachment: attachments.Attachment | None) -> str | None:
+    """For the usage records: the attachment's type only, never its name or text."""
+    return Path(attachment.name).suffix.lower().lstrip(".") if attachment else None
+
+
 # ── Single jurisdiction: a conversation ──────────────────────────────────
-def _run_single(rag: HealdarRAG, q: str, lang: str) -> bool:
-    """Ask one question as the next turn of the conversation."""
+def _run_single(rag: HealdarRAG, q: str, lang: str,
+                new_attachment: attachments.Attachment | None = None) -> bool:
+    """
+    Ask one question as the next turn of the conversation. A document attached
+    to any turn stays with the chat, so follow-ups can still refer to it.
+    """
     record_query()
     jx = st.session_state.last_jx
+    conv = st.session_state.active_conv
     status = st.status(T[lang]["step_start"], expanded=False)
     t0 = _time.perf_counter()
+    ok, new_attachment = _resolve_upload(new_attachment, status, lang)
+    if not ok:
+        return False
+    attachment = new_attachment or st.session_state.conv_attach.get(conv)
     try:
         result = rag.ask(q, jurisdiction=jx, history=build_history_context(current_thread()),
-                         progress=_progress_reporter(status, lang))
+                         progress=_progress_reporter(status, lang), attachment=attachment)
     except HealdarError as exc:
         status.update(label=T[lang]["step_failed"], state="error")
         show_error(exc, lang)
@@ -1175,10 +1403,14 @@ def _run_single(rag: HealdarRAG, q: str, lang: str) -> bool:
     secs = _time.perf_counter() - t0
     status.update(label=T[lang]["step_done"].format(s=secs), state="complete")
     qid = _analytics.log_query(q, lang, "single", jurisdiction=jx,
-                               response_ms=int(secs * 1000), no_context=result.no_context)
+                               response_ms=int(secs * 1000), no_context=result.no_context,
+                               attachment=_file_kind(new_attachment))
+    if new_attachment is not None:
+        st.session_state.conv_attach[conv] = new_attachment
     st.session_state.chat_history.append(
         {"question": q, "mode": "single", "lang": lang, "jurisdiction": jx, "result": result,
-         "conv": st.session_state.active_conv, "qid": qid, "ts": _time.time()})
+         "conv": conv, "qid": qid, "ts": _time.time(),
+         "attachment": new_attachment.name if new_attachment else ""})
     save_session(st.session_state.chat_history)
     return True
 
@@ -1196,13 +1428,16 @@ def render_thread(rag: HealdarRAG, lang: str) -> None:
     with mid:
         for i, entry in enumerate(thread):
             e_lang = entry.get("lang", lang)
-            render_question_bubble(entry["question"], lang, understood_as(entry["result"]))
+            render_question_bubble(entry["question"], lang, understood_as(entry["result"]),
+                                   entry.get("attachment", ""))
             render_answer(entry["result"], entry["jurisdiction"], e_lang, card_id=f"t{i}",
                           entry=entry)
 
         if pending:
-            render_question_bubble(pending, lang)
-            if _run_single(rag, pending, lang):
+            new_attachment = _take_attachment()
+            render_question_bubble(pending, lang,
+                                   attachment=new_attachment.name if new_attachment else "")
+            if _run_single(rag, pending, lang, new_attachment):
                 st.session_state.scroll_latest = True
                 st.rerun()
         else:
@@ -1229,15 +1464,19 @@ def _last_compare_entry() -> dict | None:
     return None
 
 
-def _run_compare(rag: HealdarRAG, q: str, lang: str) -> bool:
+def _run_compare(rag: HealdarRAG, q: str, lang: str,
+                 attachment: attachments.Attachment | None = None) -> bool:
     record_query()
     jx_l, jx_r = st.session_state.last_jx_l, st.session_state.last_jx_r
     status = st.status(T[lang]["step_compare"], expanded=False)
     t0 = _time.perf_counter()
+    ok, attachment = _resolve_upload(attachment, status, lang)
+    if not ok:
+        return False
     try:
         # Both sides run concurrently — sequentially this was up to eight
         # Groq calls in Arabic.
-        res_l, res_r = rag.ask_many([(q, jx_l), (q, jx_r)])
+        res_l, res_r = rag.ask_many([(q, jx_l), (q, jx_r)], attachment=attachment)
     except HealdarError as exc:
         status.update(label=T[lang]["step_failed"], state="error")
         show_error(exc, lang)
@@ -1246,9 +1485,12 @@ def _run_compare(rag: HealdarRAG, q: str, lang: str) -> bool:
     status.update(label=T[lang]["step_done"].format(s=secs), state="complete")
     _analytics.log_query(q, lang, "compare", jx_left=jx_l, jx_right=jx_r,
                          response_ms=int(secs * 1000),
-                         no_context=res_l.no_context and res_r.no_context)
+                         no_context=res_l.no_context and res_r.no_context,
+                         attachment=_file_kind(attachment))
+    st.session_state.cmp_attach = attachment
     st.session_state.chat_history.append(
         {"question": q, "mode": "compare", "lang": lang, "ts": _time.time(),
+         "attachment": attachment.name if attachment else "",
          "jx_l": jx_l, "jx_r": jx_r, "result_l": res_l, "result_r": res_r})
     save_session(st.session_state.chat_history)
     return True
@@ -1266,7 +1508,8 @@ def _requery_compare(rag: HealdarRAG, lang: str) -> None:
     record_query()
     status = st.status(T[lang]["step_compare"], expanded=False)
     try:
-        answers = rag.ask_many([(last["question"], jx) for _, jx in changed])
+        answers = rag.ask_many([(last["question"], jx) for _, jx in changed],
+                               attachment=st.session_state.cmp_attach)
     except HealdarError as exc:
         status.update(label=T[lang]["step_failed"], state="error")
         show_error(exc, lang)
@@ -1280,7 +1523,7 @@ def render_compare_entry(entry: dict, lang: str) -> None:
     e_lang = entry.get("lang", lang)
     _, mid, _ = st.columns([1, 6, 1])
     with mid:
-        render_question_bubble(entry["question"], lang)
+        render_question_bubble(entry["question"], lang, attachment=entry.get("attachment", ""))
     col_l, col_r = st.columns(2, gap="large")
     with col_l:
         render_answer(entry["result_l"], entry["jx_l"], e_lang, card_id="left")
@@ -1300,10 +1543,12 @@ def render_compare(rag: HealdarRAG, lang: str) -> None:
     if last is not None:
         render_compare_entry(last, lang)
     if pending:
+        new_attachment = _take_attachment()
         _, mid, _ = st.columns([1, 6, 1])
         with mid:
-            render_question_bubble(pending, lang)
-        if _run_compare(rag, pending, lang):
+            render_question_bubble(pending, lang,
+                                   attachment=new_attachment.name if new_attachment else "")
+        if _run_compare(rag, pending, lang, new_attachment):
             st.session_state.scroll_latest = True
             st.rerun()
     if st.session_state.scroll_latest:
@@ -1323,14 +1568,15 @@ def render_history_entry(entry: dict, lang: str) -> None:
     e_lang = entry.get("lang", lang)
     _, mid, _ = st.columns([1, 6, 1])
     with mid:
-        render_question_bubble(entry["question"], lang, understood_as(entry["result"]))
+        render_question_bubble(entry["question"], lang, understood_as(entry["result"]),
+                               entry.get("attachment", ""))
         render_answer(entry["result"], entry["jurisdiction"], e_lang, card_id="hist")
 
 
 def main() -> None:
     st.set_page_config(
         page_title="Healdar — Health AI Regulatory Navigator",
-        page_icon="📡",
+        page_icon=str(FAVICON) if FAVICON.exists() else None,
         layout="wide",
         initial_sidebar_state="expanded",
     )
@@ -1354,6 +1600,7 @@ def main() -> None:
     except Exception as exc:
         render_unavailable(exc, lang)
         return
+    _warm_vision()
 
     hist = st.session_state.chat_history
     sel = st.session_state.selected_hist_idx

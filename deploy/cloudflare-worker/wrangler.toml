@@ -16,3 +16,10 @@ workers_dev = false
 routes = [
   { pattern = "healdar.sunoqrot.com", custom_domain = true }
 ]
+
+# The About page, robots.txt, sitemap.xml, the share image and the icons.
+# Cloudflare serves these itself; everything else goes to the Worker.
+[assets]
+directory = "./public"
+html_handling = "drop-trailing-slash"
+not_found_handling = "none"

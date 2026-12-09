@@ -484,3 +484,25 @@ class TestSelectCitedSources(unittest.TestCase):
 
     def test_empty_sources_is_safe(self):
         self.assertEqual(app.select_cited_sources("[Source 1]", []), [])
+
+
+class TestPickerValues(unittest.TestCase):
+    """The jurisdiction picker must only ever yield codes (Arabic-mode KeyError)."""
+
+    KEYS = list(app.JURISDICTIONS)
+
+    def test_code_passes_through(self):
+        self.assertEqual(app.jx_from_widget("sfda", self.KEYS, "all"), "sfda")
+
+    def test_label_in_either_language_maps_back_to_its_code(self):
+        self.assertEqual(app.jx_from_widget("🇸🇦 Saudi Arabia · SFDA, SDAIA, NHIC", self.KEYS, "all"), "sfda")
+        self.assertEqual(app.jx_from_widget(app.jx_display("uae", "ar"), self.KEYS, "all"), "uae")
+
+    def test_anything_else_keeps_the_last_good_choice(self):
+        self.assertEqual(app.jx_from_widget("nonsense", self.KEYS, "eu"), "eu")
+        self.assertEqual(app.jx_from_widget(None, self.KEYS, "eu"), "eu")
+
+    def test_mode_from_code_or_label(self):
+        self.assertTrue(app.mode_from_widget(app.T["ar"]["mode_compare"], False))
+        self.assertFalse(app.mode_from_widget("single", True))
+        self.assertTrue(app.mode_from_widget(None, True))

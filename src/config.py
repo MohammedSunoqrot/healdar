@@ -15,8 +15,8 @@ from pathlib import Path
 # ---------------------------------------------------------------------------
 # Release -- shown in the sidebar so users can tell which build answered them.
 # ---------------------------------------------------------------------------
-APP_VERSION  = "2.3.0"
-RELEASE_DATE = "2026-12-09"
+APP_VERSION  = "2.4.0"
+RELEASE_DATE = "2026-12-10"
 
 # ---------------------------------------------------------------------------
 # Paths
@@ -157,6 +157,13 @@ HISTORY_TURNS        = _env_int("HEALDAR_HISTORY_TURNS", 3)
 HISTORY_ANSWER_CHARS = _env_int("HEALDAR_HISTORY_ANSWER_CHARS", 2400)
 # Pages the previous answer cited that a follow-up starts from.
 CARRY_SOURCES        = _env_int("HEALDAR_CARRY_SOURCES", 3)
+# How much of an attached document reaches the model (about 900 tokens): the
+# parts most relevant to the question. One question already uses ~5,000 of
+# the free plan's 8,000 tokens a minute.
+ATTACH_EXCERPT_CHARS = _env_int("HEALDAR_ATTACH_CHARS", 3500)
+# Attached images are read on the CPU with a small vision model (see vision.py).
+VISION_ENABLED = _env_bool("HEALDAR_IMAGES", True)
+VISION_MODEL   = _env_str("HEALDAR_VISION_MODEL", "florence-community/Florence-2-base")
 
 # ---------------------------------------------------------------------------
 # App behaviour

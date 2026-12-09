@@ -11,9 +11,14 @@ pinned: false
 license: apache-2.0
 ---
 
-# 📡🩺 Healdar — Health AI Regulatory Navigator
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="src/assets/logo/healdar-logo-dark.png">
+  <img src="src/assets/logo/healdar-logo-light.png" alt="Healdar" height="64">
+</picture>
 
-**Version 2.3.0 · released 9 December 2026**
+# Healdar — Health AI Regulatory Navigator
+
+**Version 2.4.0 · released 9 December 2026**
 
 **Live at [healdar.sunoqrot.com](https://healdar.sunoqrot.com)**
 
@@ -51,6 +56,7 @@ properties matter more than fluency here:
 | **Follow-up conversation** | Answers stack as a conversation. Ask "why not Class IIa?" or "how would SFDA see it?" and Healdar reads it in context — showing what it understood — builds on the pages the last answer cited, and suggests next questions. **New chat** starts fresh; earlier chats stay in the sidebar under Today and Earlier |
 | **Hybrid retrieval** | Dense embeddings **+** BM25, fused with Reciprocal Rank Fusion — so "Article 120" and "MDS-G010" are found by exact token, not just by meaning |
 | **Balanced "all" mode** | Passages are capped per jurisdiction, so the EU (44% of the corpus) cannot crowd out the Gulf regulators |
+| **Attach a document** | Add a PDF, Word or text file, or an image with English text (PNG, JPG, WebP; up to 5 MB) describing your product, then ask "how would this be classified?". The parts most relevant to the question inform the search and the answer, and stay with the chat for follow-ups. The document is never cited as a source and is not stored |
 | **Comparison mode** | Two jurisdictions side by side, queried in parallel. Choose "Compare two" in the jurisdiction picker |
 | **Readable answers** | Lists, emphasis and tables are rendered properly — no stray `**` or `|` — in the app and in both exports |
 | **Relevance shown** | Each answer's sources sit behind a "6 sources" chip; every reference shows how well it matched, and clicking it opens the passage |

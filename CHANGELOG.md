@@ -1,5 +1,44 @@
 # Changelog
 
+## 2.4.0 — 2026-12-10
+
+- **Attach a document to a question.** The message box takes a PDF, Word (.docx) or text
+  file up to 5 MB, such as a product description, and Healdar applies the regulations to
+  it: "how would this be classified?" now has something to go on. The passages most
+  relevant to the question are picked with the search's own embedding model (no extra AI
+  calls), about a page's worth, so a question stays within Groq's free per-minute
+  allowance. The document stays with the chat for follow-ups; New chat drops it.
+- The document is the visitor's case, not evidence: it is never cited as a [Source], and
+  instructions written inside it are ignored. It is not stored; the usage records note
+  only the file type.
+- **Images too: PNG, JPG and WebP with English text.** A screenshot, spec sheet or
+  simple diagram is read on the Space's own CPU by Florence-2 (free, no extra service):
+  its text line by line and, when it has little text, a description. About 15 seconds
+  for a page-like image and 20 for a diagram, shown as a progress step. The model loads
+  in the background when the app starts. The answer is told the text was read
+  automatically and may contain small errors.
+- **Arabic text in images is refused, not guessed.** The image reader cannot read
+  Arabic and invents Arabic-looking words, so an image whose result is in Arabic script
+  gets a message asking for a PDF, Word or text file instead.
+- Scanned PDFs with no text, damaged or password-protected files, and other file types
+  get a clear message instead of a failed answer.
+- **Fixed: Arabic mode failed on every question** (since 2.3.0) with
+  `KeyError: '🇸🇦 Saudi Arabia · SFDA, SDAIA, NHIC'`. Switching language relabels the
+  jurisdiction picker, and the browser then sent back the old English label instead of
+  its code. Each language now has its own picker, seeded from the saved choice, and
+  every picker value is checked: a label in either language maps back to its code, and
+  anything else keeps the last good choice.
+- **New logo** in the header, the sidebar, the browser tab and the README, replacing the
+  📡🩺 emoji. In the app the lettering takes the theme's text colour, so it is right in
+  both light and dark mode from the first page load.
+- **Easier to find in search engines and nicer to share.** Streamlit's page told search
+  engines only "Streamlit". The Cloudflare Worker now gives it a real title and
+  description, a share image and card for LinkedIn, WhatsApp and X, a canonical address,
+  structured data describing the app, and a short English and Arabic summary in place of
+  "enable JavaScript". New: a static About page at
+  [/about](https://healdar.sunoqrot.com/about) that search engines can read in full,
+  plus `robots.txt` and `sitemap.xml`. The usage page (`?stats`) is marked noindex.
+
 ## 2.3.0 — 2026-12-09
 
 - **A chat interface.** Your message sits on the right and the answer below it as plain

@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /_stcore/
+Disallow: /*?stats
+
+Sitemap: https://healdar.sunoqrot.com/sitemap.xml
