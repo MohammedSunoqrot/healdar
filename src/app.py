@@ -41,6 +41,7 @@ if config.DEV_MODE and "rag_pipeline" in sys.modules:
     importlib.reload(sys.modules["rag_pipeline"])
 
 import analytics as _analytics
+import stats_page
 import export as _export
 import formatting
 from rag_pipeline import (
@@ -1352,6 +1353,11 @@ def main() -> None:
         layout="wide",
         initial_sidebar_state="expanded",
     )
+    # The owner's usage page, at ?stats. Needs no index or language model.
+    if "stats" in st.query_params:
+        stats_page.render()
+        return
+
     init_state()
     inject_css()
     _analytics.init_db()

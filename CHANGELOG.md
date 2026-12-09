@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.2.0 — 2026-12-09
+
+- **Healdar is at healdar.sunoqrot.com.** A Cloudflare Worker serves the HuggingFace
+  Space on the new address.
+- **Usage records survive restarts.** Each question's date, language, jurisdiction and
+  timing can be kept in a private HuggingFace dataset, with a password-protected page at
+  `?stats` and a CSV download. Question text is still not stored unless opted in.
+
 ## 2.1.4 — 2026-09-14
 
 - **Backup answers cite their sources.** In 2.1.3 the backup model (gpt-oss-20b) mostly

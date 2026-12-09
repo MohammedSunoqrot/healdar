@@ -43,3 +43,7 @@ data/raw_docs/
 # ── Evaluation output (report is regenerated, not committed) ──────────
 eval/last_report.json
 eval-report.json
+
+# Cloudflare Worker deps
+node_modules/
+.wrangler/

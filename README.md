@@ -13,7 +13,9 @@ license: apache-2.0
 
 # 📡🩺 Healdar — Health AI Regulatory Navigator
 
-**Version 2.1.4 · released 14 September 2026**
+**Version 2.2.0 · released 9 December 2026**
+
+**Live at [healdar.sunoqrot.com](https://healdar.sunoqrot.com)**
 
 **Bilingual AI assistant for navigating health AI regulations across the Gulf region, Europe, the United States and international bodies.**
 

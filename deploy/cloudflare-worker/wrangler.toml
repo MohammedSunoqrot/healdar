@@ -1,0 +1,18 @@
+# Cloudflare Worker that puts Healdar on https://healdar.sunoqrot.com
+#
+#   cd deploy/cloudflare-worker
+#   npx wrangler login       # once
+#   npx wrangler deploy
+#
+# `custom_domain = true` makes Cloudflare create the DNS record and the TLS
+# certificate for the subdomain; sunoqrot.com must already be a zone on the
+# same Cloudflare account.
+
+name = "healdar-proxy"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+workers_dev = false
+
+routes = [
+  { pattern = "healdar.sunoqrot.com", custom_domain = true }
+]

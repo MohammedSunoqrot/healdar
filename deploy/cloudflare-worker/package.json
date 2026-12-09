@@ -1,0 +1,15 @@
+{
+  "name": "healdar-proxy",
+  "private": true,
+  "description": "Serves the Healdar HuggingFace Space at healdar.sunoqrot.com",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  },
+  "allowScripts": {
+    "workerd@1.20261129.1": true
+  }
+}

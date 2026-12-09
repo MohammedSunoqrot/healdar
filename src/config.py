@@ -15,8 +15,8 @@ from pathlib import Path
 # ---------------------------------------------------------------------------
 # Release -- shown in the sidebar so users can tell which build answered them.
 # ---------------------------------------------------------------------------
-APP_VERSION  = "2.1.4"
-RELEASE_DATE = "2026-09-14"
+APP_VERSION  = "2.2.0"
+RELEASE_DATE = "2026-12-09"
 
 # ---------------------------------------------------------------------------
 # Paths
@@ -170,6 +170,14 @@ PERSIST_SESSION = _env_bool("HEALDAR_PERSIST_SESSION", False)
 # Store the raw question text in the analytics DB. OFF by default — questions
 # can contain personal or commercially sensitive information.
 ANALYTICS_STORE_QUESTIONS = _env_bool("HEALDAR_ANALYTICS_QUESTIONS", False)
+
+# Usage records that survive restarts: one small file per question, uploaded to
+# a PRIVATE HuggingFace dataset. Off unless both the dataset and token are set.
+ANALYTICS_DATASET  = _env_str("HEALDAR_ANALYTICS_DATASET", "")  # "user/name"
+ANALYTICS_HF_TOKEN = _env_str("HEALDAR_HF_TOKEN", "")           # write access
+
+# Password for the usage page at ?stats. The page is disabled while empty.
+STATS_PASSWORD = _env_str("HEALDAR_STATS_PASSWORD", "")
 
 # Per-session throttle so a public deployment cannot drain the API quota.
 RATE_LIMIT_QUERIES = _env_int("HEALDAR_RATE_LIMIT_QUERIES", 0)   # 0 = disabled

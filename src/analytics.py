@@ -9,21 +9,27 @@ All timestamps are UTC, and "today" is evaluated in UTC too, so the daily count
 cannot disagree with the rows it is counting.
 
 Note on hosting: on an ephemeral filesystem (HuggingFace Spaces, Streamlit
-Cloud) this database is wiped on every restart. It measures a deployment, not
-a lifetime.
+Cloud) this database is wiped on every restart. Set HEALDAR_ANALYTICS_DATASET
+and HEALDAR_HF_TOKEN to also keep each row in a private HuggingFace dataset,
+which is what the usage page reads.
 """
 
 from __future__ import annotations
 
 import csv
 import io
+import json
+import logging
 import sqlite3
+import threading
+import uuid
 from datetime import UTC, datetime
 from pathlib import Path
 
 import config
 
 DB_PATH: Path = config.RUNTIME_DIR / "analytics.db"
+log = logging.getLogger(__name__)
 
 _DDL = """
 CREATE TABLE IF NOT EXISTS queries (
@@ -73,6 +79,63 @@ def init_db() -> None:
 
 
 # ---------------------------------------------------------------------------
+# Durable copy — private HuggingFace dataset
+# ---------------------------------------------------------------------------
+
+def remote_enabled() -> bool:
+    return bool(config.ANALYTICS_DATASET and config.ANALYTICS_HF_TOKEN)
+
+
+def _private_api():
+    """An API client for the dataset, which is created private if missing.
+
+    Refuses a public dataset: rows may carry question text.
+    """
+    from huggingface_hub import HfApi
+
+    api = HfApi(token=config.ANALYTICS_HF_TOKEN)
+    repo = config.ANALYTICS_DATASET
+    api.create_repo(repo, repo_type="dataset", private=True, exist_ok=True)
+    if not api.repo_info(repo, repo_type="dataset").private:
+        raise RuntimeError(f"Dataset {repo} is public; make it private.")
+    return api
+
+
+def _upload(row: dict) -> None:
+    """Store one row as its own file, so concurrent writes never collide."""
+    try:
+        stamp = row["timestamp"]
+        name = stamp[11:19].replace(":", "") + "-" + uuid.uuid4().hex[:8]
+        _private_api().upload_file(
+            path_or_fileobj=json.dumps(row, ensure_ascii=False).encode("utf-8"),
+            path_in_repo=f"queries/{stamp[:10]}/{name}.json",
+            repo_id=config.ANALYTICS_DATASET,
+            repo_type="dataset",
+            commit_message="log query",
+        )
+    except Exception as exc:
+        log.warning("Could not save usage record: %s", exc)
+
+
+def load_remote_rows() -> list[dict]:
+    """Every stored row, oldest first. Raises if the dataset cannot be read."""
+    from huggingface_hub import snapshot_download
+
+    _private_api()
+    folder = snapshot_download(
+        config.ANALYTICS_DATASET,
+        repo_type="dataset",
+        token=config.ANALYTICS_HF_TOKEN,
+        allow_patterns="queries/*",
+    )
+    rows = [
+        json.loads(f.read_text(encoding="utf-8"))
+        for f in Path(folder).glob("queries/*/*.json")
+    ]
+    return sorted(rows, key=lambda r: r["timestamp"])
+
+
+# ---------------------------------------------------------------------------
 # Write
 # ---------------------------------------------------------------------------
 
@@ -87,21 +150,32 @@ def log_query(
     no_context:   bool = False,
 ) -> None:
     """Record one query. Never raises — analytics must not break the app."""
+    row = {
+        "timestamp":    _utc_now(),
+        "question":     question if config.ANALYTICS_STORE_QUESTIONS else None,
+        "language":     language,
+        "mode":         mode,
+        "jurisdiction": jurisdiction,
+        "jx_left":      jx_left,
+        "jx_right":     jx_right,
+        "response_ms":  response_ms,
+        "no_context":   int(no_context),
+    }
     try:
-        stored_question = question if config.ANALYTICS_STORE_QUESTIONS else None
         with _connect() as conn:
             conn.execute(
                 """INSERT INTO queries
                    (timestamp, question, language, mode, jurisdiction,
                     jx_left, jx_right, response_ms, no_context)
-                   VALUES (?,?,?,?,?,?,?,?,?)""",
-                (
-                    _utc_now(), stored_question, language, mode, jurisdiction,
-                    jx_left, jx_right, response_ms, int(no_context),
-                ),
+                   VALUES (:timestamp, :question, :language, :mode, :jurisdiction,
+                           :jx_left, :jx_right, :response_ms, :no_context)""",
+                row,
             )
     except Exception:
         pass
+    if remote_enabled():
+        # In the background: the visitor's answer must not wait for an upload.
+        threading.Thread(target=_upload, args=(row,), daemon=True).start()
 
 
 # ---------------------------------------------------------------------------

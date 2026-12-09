@@ -127,6 +127,21 @@ Recommended for a public Space:
 | `HEALDAR_PERSIST_SESSION` | `0` | Default. The history file is process-wide, not per-visitor |
 | `HEALDAR_ANALYTICS_QUESTIONS` | `0` | Default. Questions can carry sensitive detail |
 
+### Usage records
+
+The Space's disk is wiped on every restart, so usage records are also kept in a private
+HuggingFace dataset. Add these under **Settings → Variables and secrets**:
+
+| Name | Kind | Value |
+|---|---|---|
+| `HEALDAR_ANALYTICS_DATASET` | Variable | `MohammedSunoqrot/healdar-usage` (created on first use) |
+| `HEALDAR_HF_TOKEN` | Secret | a fine-grained token with write access to your datasets |
+| `HEALDAR_STATS_PASSWORD` | Secret | a long password of your choosing |
+
+Then open <https://healdar.sunoqrot.com/?stats>. Question text is stored only if
+`HEALDAR_ANALYTICS_QUESTIONS=1`. Tell visitors before turning that on, because questions
+can contain personal detail.
+
 Notes:
 
 - **Push LFS objects to the Space's own storage.** HuggingFace has separate LFS storage
@@ -135,6 +150,27 @@ Notes:
   slow. Verify with `git lfs push hf main --all`.
 - Do **not** set `HF_HUB_OFFLINE` — the embedding model must be downloadable on cold start.
 - The filesystem is ephemeral: `analytics.db` resets on every restart.
+
+### Serving the Space at healdar.sunoqrot.com
+
+The public address is **<https://healdar.sunoqrot.com>**. The app still runs on the Space;
+a Cloudflare Worker in [deploy/cloudflare-worker/](deploy/cloudflare-worker/) forwards
+every request to `mohammedsunoqrot-healdar.hf.space`, including Streamlit's websocket.
+Deploying the app doesn't change: `./deploy.sh --hf` updates what the domain serves.
+
+Set up once, or after you edit the Worker:
+
+```bash
+cd deploy/cloudflare-worker
+npm install
+npx wrangler login      # opens the browser; use the account that owns sunoqrot.com
+npx wrangler deploy     # creates the DNS record and certificate for the subdomain
+```
+
+The Worker rewrites the `Origin` header to the Space's own host, because Streamlit rejects
+a websocket whose origin doesn't match the host serving it. If the Space is ever renamed,
+update `ORIGIN_HOST` in `src/index.js` and redeploy. Workers' free plan allows 100,000
+requests a day. A Streamlit session uses one websocket plus a few dozen asset requests.
 
 ---
 

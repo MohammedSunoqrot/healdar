@@ -5,6 +5,8 @@ streamlit==1.58.0
 groq==1.4.0
 chromadb==1.5.9
 sentence-transformers==5.5.1
+# Usage records in a private dataset (also a sentence-transformers dependency).
+huggingface_hub==1.18.0
 rank-bm25==0.2.2
 python-dotenv==1.2.2
 PyMuPDF==1.27.2.3
